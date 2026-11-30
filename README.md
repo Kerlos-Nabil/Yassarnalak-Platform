@@ -13,7 +13,7 @@ A step-by-step flow for five members. Every task has a deep explanation (what it
 | | Area | Name |
 |---|---|---|
 | **Member 1** | Identity, Admin, Notifications | ______ |
-| **Member 2** | Children, Directory, Links | ______ |
+| **Member 2** | Children, Directory, Links, Booking, Diagnosis | ______ |
 | **Member 3** | Exercise authoring | ______ |
 | **Member 4** | Child practice, Progress | ______ |
 | **Member 5** | Content, Shared services, Community | ______ |
@@ -33,6 +33,7 @@ A step-by-step flow for five members. Every task has a deep explanation (what it
 9. [Rules for working in parallel](#9-rules-for-working-in-parallel)
 10. [Routines](#10-routines)
 11. [How the percentages were estimated](#11-how-the-percentages-were-estimated)
+12. [Business rules](#12-business-rules)
 
 ---
 
@@ -42,13 +43,13 @@ A step-by-step flow for five members. Every task has a deep explanation (what it
 flowchart TD
     P0["PHASE 0<br/>Foundation (all 5)"] --> G0{{"GATE 0<br/>3% done"}}
     G0 --> W1["WAVE 1<br/>Everyone starts in parallel"]
-    W1 --> G1{{"GATE 1<br/>34% done"}}
+    W1 --> G1{{"GATE 1<br/>30% done"}}
     G1 --> W2["WAVE 2<br/>Connect the pieces"]
-    W2 --> G2{{"GATE 2<br/>56% done"}}
+    W2 --> G2{{"GATE 2<br/>50% done"}}
     G2 --> W3["WAVE 3<br/>Progress, assessments, E2E test"]
-    W3 --> G3{{"GATE 3<br/>67% done<br/>Core loop demo (MVP)"}}
+    W3 --> G3{{"GATE 3<br/>60% done<br/>Core loop demo (MVP)"}}
     G3 --> P2["PHASE 2<br/>Important features"]
-    P2 --> G4{{"GATE 4<br/>86% done"}}
+    P2 --> G4{{"GATE 4<br/>82% done"}}
     G4 --> P3["PHASE 3<br/>Later features"]
     P3 --> G5{{"GATE 5<br/>100% done<br/>Final release"}}
 ```
@@ -57,10 +58,10 @@ flowchart TD
 
 ```text
 Phase 0  [█░░░░░░░░░░░░░░░░░░░]   3%
-Wave 1   [███████░░░░░░░░░░░░░]  34%   cumulative
-Wave 2   [███████████░░░░░░░░░]  56%   cumulative
-Wave 3   [█████████████░░░░░░░]  67%   cumulative   <-- MVP: the full recovery loop works
-Phase 2  [█████████████████░░░]  86%   cumulative
+Wave 1   [██████░░░░░░░░░░░░░░]  30%   cumulative
+Wave 2   [██████████░░░░░░░░░░]  50%   cumulative
+Wave 3   [████████████░░░░░░░░]  60%   cumulative   <-- MVP: the full recovery loop works
+Phase 2  [████████████████░░░░]  82%   cumulative
 Phase 3  [████████████████████] 100%   cumulative
 ```
 
@@ -69,9 +70,9 @@ Phase 3  [████████████████████] 100%   c
 ```text
             Phase 0     Wave 1          Wave 2              Wave 3            Phase 2          Phase 3
 Member 1    setup       T1.1 Auth       T1.2 T1.3 T1.4      T1.5              T1.6 Notif.      T1.7 Analytics
-Member 2    DB rules    T2.1 T2.2       T2.3 Link           help + T2.4       T2.4 T2.5        T2.6 Quiz
+Member 2    DB rules    T2.1 T2.2       T2.3 Link           help + T2.4       T2.4 T2.5 T2.7   T2.6 Quiz
 Member 3    shared      T3.1 T3.2       T3.3 T3.4           help + T3.5       T3.5 Library     T3.6 Templates
-Member 4    reference   T4.1            T4.2                T4.3 T4.4         T4.5 Points      T4.6 Streaks
+Member 4    reference   T4.1            T4.2 (fake assignments query) T4.3 T4.4 T4.5 Points T4.6 Streaks
 Member 5    UI base     T5.1 T5.2       support             T5.3 E2E test     T5.4 T5.5        T5.6 Community
 ```
 
@@ -108,6 +109,7 @@ Each item has one owner, but everyone reviews everyone's PR.
 - [ ] **Member 4:** Reference feature built across all layers as the template
 - [ ] **Member 5:** File storage and text-to-speech interfaces declared
 - [ ] **Member 5:** Arabic-first, RTL, reading-friendly UI base (if you have a frontend)
+- [ ] **All:** Treat the existing frontend as the product UI. Each member owns one domain integration task to replace `AuthContext` and `store/platform.ts` localStorage calls with the shared API client, one domain at a time (T1.8–T5.8 in Phase 3).
 - [ ] **All:** CI builds and runs tests on every PR
 - [ ] **All:** Git rules agreed
 
@@ -240,7 +242,7 @@ No member waits for another here. Use fakes where noted.
 **Behind the scenes:**
 - **Template as data** (design note in the reference): a `Template` row holds a name, skill area, short description, the **field definitions** (which fields the form shows, required or not, help text) and a **layout key** (how the child's screen is drawn). A new exercise type later becomes a new row, not new code for the whole form.
 - Seed the four starter templates: *Choose the correct spelling*, *Listen and pick the word*, *Letter and sound*, *Complete the word*.
-- `Exercise` entity: specialist id, template id, title, learning difficulty, skill area, difficulty level (easy, medium, hard), question, options (2 to 4), correct option, audio source and audio file, private specialist note, status.
+- `Exercise` entity: specialist id, template id, title, learning difficulty, skill area, difficulty level (easy, medium, hard), an ordered set of five questions (each with 2 to 4 options and one correct option), audio source and audio file, private specialist note, status.
 - **Entity rules live inside the entity:** `SaveDraft`/`UpdateDraft`, `Publish()` (strict checks), `Archive()`.
 - **Lifecycle:** Draft → Published → Assigned → Completed. A clean way to model it: the *exercise* is Draft, Published or Archived, and each *assignment* (T3.4) is Assigned or Completed, because one exercise can be assigned to many children. Confirm this as a team.
 
@@ -262,14 +264,14 @@ No member waits for another here. Use fakes where noted.
 **On the website (the specialist's journey, steps 1 to 4 of the reference):**
 1. Open a child (or the library) and click **New exercise**.
 2. Pick a **template**; the form opens with the right fields and short instructions.
-3. Fill the fields: learning difficulty, skill area, difficulty level, title, question, 2 to 4 options, mark the **one** correct answer, audio source (generate, upload, or none), optional private note. Beside the form the specialist can see the child's **weak areas and latest assessment** (this panel is filled in once Member 4's tasks exist; until then show a placeholder).
+3. Fill the fields: learning difficulty, skill area, difficulty level, title, five questions with 2 to 4 options each and one correct answer per question, audio source (generate, upload, or none), optional private note. Beside the form the specialist can see the child's **weak areas and latest assessment** (this panel is filled in once Member 4's tasks exist; until then show a placeholder).
 4. Click **Preview** to see exactly what the child will see and hear.
 5. Click **Save draft** to finish later.
 
 **Behind the scenes:**
 - The form is **generated from the template's field definitions**, so one backend handles all templates.
 - **Draft validation (lenient):** only needs a title and template.
-- **Publish validation (strict, used in T3.3):** required fields filled, question not empty, at least 2 options, no empty option, exactly one correct answer, skill area, level and type set (so progress tracking can use them).
+- **Publish validation (strict, used in T3.3):** required fields filled, exactly five questions, each question has 2 to 4 non-empty options and exactly one correct answer, skill area and level set (so progress tracking can use them).
 - Only a **verified specialist** reaches this (rule 2). Specialists see and edit **only their own** drafts.
 - The preview endpoint returns the child's view of the exercise (and can include the correct answer marker for the specialist).
 
@@ -378,11 +380,11 @@ No member waits for another here. Use fakes where noted.
 - [ ] All PRs reviewed by someone other than the author
 - [ ] CI green, no open migration conflicts
 
-> ### Progress after Wave 1: about 34% (cumulative)
+> ### Progress after Wave 1: about 30% (cumulative)
 > ```text
-> [███████░░░░░░░░░░░░░]  34%
+> [██████░░░░░░░░░░░░░░]  30%
 > ```
-> **Done in this wave:** about 31% of the total work (8 tasks).
+> **Done in this wave:** about 28% of the total work (8 tasks).
 > **What works on the website now:**
 > - Users can register and log in with roles.
 > - Parents can add and manage children.
@@ -565,7 +567,7 @@ No member waits for another here. Use fakes where noted.
 ### Member 4: Child Solves
 
 #### T4.2 Child solves exercises
-**Needs:** T3.4, T1.2 (use fakes until merged)
+**Needs:** T1.2 (use fakes until merged); start against a fake assigned-assignments query contract while T3.4 is in progress. Integrate the real T3.4 query after it merges.
 
 **What it is:** The child's side of the recovery loop (steps 4 to 6): receive, listen, solve, submit, get a result.
 
@@ -575,10 +577,10 @@ No member waits for another here. Use fakes where noted.
 - The child taps an answer and presses **Submit**, then sees **friendly feedback** (a correct answer, or a gentle "let's try the next one") and their score. The tone must feel like a game, not a test.
 
 **Behind the scenes:**
-- One exercise is one question, so one attempt = one answer. Decide whether a child gets **one attempt per assignment** (recommended; the specialist can reassign to repeat).
+- One assignment presents five ordered questions. The child can retry a question; persist every response and award the first-try bonus only for a correct first response.
 - **The server decides correctness.** The correct answer is **never sent to the child's browser** before they submit.
-- On submit: verify the assignment belongs to this child and is still open, compare to the correct option, save an `Attempt` with the exercise snapshot, mark the assignment **Completed**, and publish the "child finished" event.
-- Ignore a second submit for the same assignment (double taps, reconnects).
+- On submit: verify the assignment belongs to this child and is still open, compare the response to its question, and save an `Attempt` snapshot. Mark the assignment **Completed** only after the five-question session finishes, then publish the "child finished" event.
+- Make submissions idempotent to handle double taps and reconnects without duplicating points or attempts.
 - Audio files should be served through an authorized endpoint so children cannot guess other children's audio URLs.
 
 **Suggested endpoints:** `GET /api/me/assignments`, `GET /api/me/assignments/{id}`, `POST /api/me/assignments/{id}/submit`
@@ -608,11 +610,11 @@ No member waits for another here. Use fakes where noted.
 - [ ] All fakes replaced with real implementations
 - [ ] CI green
 
-> ### Progress after Wave 2: about 56% (cumulative)
+> ### Progress after Wave 2: about 50% (cumulative)
 > ```text
-> [███████████░░░░░░░░░]  56%
+> [██████████░░░░░░░░░░]  50%
 > ```
-> **Done in this wave:** about 22% of the total work (7 tasks).
+> **Done in this wave:** about 20% of the total work (7 tasks).
 > **What works on the website now:**
 > - The admin approves professionals, and approved ones appear in the directory.
 > - A parent links a child to a professional.
@@ -742,11 +744,11 @@ No member waits for another here. Use fakes where noted.
 - [ ] Bug list written and prioritized
 - [ ] Decide what Phase 2 items stay in scope
 
-> ### Progress after Wave 3: about 67% (cumulative)
+> ### Progress after Wave 3: about 60% (cumulative)
 > ```text
-> [█████████████░░░░░░░]  67%
+> [████████████░░░░░░░░]  60%
 > ```
-> **Done in this wave:** about 11% of the total work (4 tasks).
+> **Done in this wave:** about 10% of the total work (4 tasks).
 > **What works on the website now: the full core journey (your MVP):**
 > - Awareness: Knowledge Center and directory.
 > - Guidance: register, add child, choose a professional.
@@ -841,6 +843,16 @@ No member waits for another here. Use fakes where noted.
 - [ ] Doctor sees linked children's progress and assessments
 - [ ] Doctor adds notes
 - [ ] Confirmed who may read medical notes
+
+#### T2.7 Booking and diagnosis
+**Needs:** T2.1, T2.2, T1.3 | **Owner:** Member 2 | **Effort:** 9 points
+
+Implement the existing `DoctorProfile` → booking → `DoctorHome` examination → `DiagnosisForm` flow. Parents book an available doctor slot for their child; doctors record the examination, diagnosis, prescription, and selected follow-up specialist. Enforce a unique active booking per doctor/date/slot. A confirmed diagnosis creates the same `ChildProfessionalLink` used by T2.3. Private documents are accessed through authorized file endpoints.
+
+- [ ] Parent can view availability, book, list, and cancel bookings
+- [ ] Doctor can examine and submit diagnosis and prescription
+- [ ] Confirmed diagnosis creates an active link to the chosen specialist
+- [ ] Slot uniqueness is enforced in the database
 
 ### Member 3
 
@@ -949,11 +961,11 @@ No member waits for another here. Use fakes where noted.
 - [ ] End-to-end test updated and still green
 - [ ] Decide what Phase 3 items fit in the remaining time
 
-> ### Progress after Phase 2: about 86% (cumulative)
+> ### Progress after Phase 2: about 82% (cumulative)
 > ```text
-> [█████████████████░░░]  86%
+> [████████████████░░░░]  82%
 > ```
-> **Done in this phase:** about 19% of the total work (7 tasks).
+> **Done in this phase:** about 22% of the total work (8 tasks).
 > **What works on the website now:** everything in the MVP plus notifications, the exercise library, ratings and reviews, the doctor workspace, points and badges, Ask a Specialist and the simulator.
 
 ---
@@ -966,6 +978,15 @@ No member waits for another here. Use fakes where noted.
 - **Behind the scenes:** read-only **aggregate queries** (counts and groupings), no new entities. Only the Admin policy can access. Keep it fast with simple queries, optionally cached for a minute.
 - **Endpoints:** `GET /api/admin/analytics/overview`, `GET /api/admin/analytics/timeseries?metric=`
 - [ ] Overview numbers and time-series charts
+
+#### Member 2: T2.6 Quiz and assessment flow
+**Needs:** T2.1, T2.3, T4.1 | **Effort:** 3 points
+
+Add the parent-facing quiz/assessment flow: collect answers, calculate a result using agreed assessment rules, and save an append-only assessment for the child's linked care team. A quiz result is educational screening, never a platform diagnosis. Reuse the assessment schema and access rules in T4.4.
+
+- [ ] Parent completes a quiz for their own child
+- [ ] Result is stored and visible to the parent and authorized linked professionals
+- [ ] Result carries a clear non-diagnostic disclaimer
 
 #### Member 3: T3.6 Templates for other difficulties
 - **What it is:** exercise templates for writing (dysgraphia), math (dyscalculia), and attention and processing.
@@ -983,11 +1004,25 @@ No member waits for another here. Use fakes where noted.
 #### Member 5: T5.6 Community and moderation
 - **What it is:** a space where parents support each other.
 - **On the website:** parents see a feed of posts, can create posts, comment, like, and **report** content. The admin has a **moderation queue** of reports with a preview of the content and actions: hide content, dismiss the report, or disable the user (T1.5).
-- **Behind the scenes:** `Post`, `Comment`, `Like` (unique per user and post), and the generic `Report` model shared with T2.4 (rule 8). **Parents only**: children are blocked (rule 6). Show a display name or alias rather than full names, remind users not to share children's names or photos, add pagination and simple rate limiting against spam. Needs a moderation view in the admin console (coordinate with Member 1).
+- **Behind the scenes:** `Post`, `Comment`, `Like` (unique per user and post), and the generic `Report` model shared with T2.4 (rule 8). Children are blocked (rule 6). Parents may post only after a confirmed diagnosis for that community's difficulty; verified professionals may read and comment. Show an alias rather than full names, add pagination and rate limiting, and provide an admin moderation queue.
 - **Endpoints:** `GET/POST /api/community/posts`, `POST /api/community/posts/{id}/comments`, `POST /api/community/posts/{id}/like`, `POST /api/reports`, `GET /api/admin/reports`, `POST /api/admin/reports/{id}/resolve`
 - [ ] Posts, comments, likes, reports
 - [ ] Admin moderation queue
 - [ ] Children cannot use it (rule 6)
+
+#### Frontend integration tasks (all members)
+
+The frontend exists as a localStorage prototype. Each task replaces the relevant domain's localStorage reads and writes in `AuthContext` / `store/platform.ts` with the shared API client in `frontend/src/services/apiClient.ts`. Keep each task to one domain slice and remove that slice's prototype fallback when the API integration is complete.
+
+| Task | Owner | Domain slice | Depends on |
+|---|---|---|---|
+| T1.8 | Member 1 | Auth, roles, profile, admin session | T1.1 |
+| T2.8 | Member 2 | Children, directory, links, bookings, diagnosis | T2.1–T2.3, T2.7 |
+| T3.8 | Member 3 | Exercise templates, authoring, publish, assignment | T3.1–T3.4 |
+| T4.8 | Member 4 | Child practice, attempts, progress, rewards | T4.1–T4.5 |
+| T5.8 | Member 5 | Knowledge, files/TTS, notifications, community | T5.1–T5.6 |
+
+All integrations use the shared response/error envelope, JWT access and refresh flow, pagination, and role policies. Coordinate shared API-client changes with Member 1.
 
 ---
 
@@ -1003,7 +1038,7 @@ No member waits for another here. Use fakes where noted.
 > ```text
 > [████████████████████] 100%
 > ```
-> **Done in this phase:** about 14% of the total work (5 tasks).
+> **Done in this phase:** about 18% of the total work (10 tasks, including the five frontend integrations).
 > Remember that the percentages cover **feature work only**. Reserve extra time for bug fixing, polish, documentation and deployment (see section 11).
 
 ---
@@ -1077,27 +1112,64 @@ Each task got a **relative effort weight** (a rough size, not hours). The percen
 | Stage | Tasks | Effort points | Cumulative points | Cumulative % |
 |---|---|---|---|---|
 | Phase 0 | Foundation | 5 | 5 | 3% |
-| Wave 1 | T1.1, T2.1, T2.2, T3.1, T3.2, T4.1, T5.1, T5.2 | 50 | 55 | 34% |
-| Wave 2 | T1.2, T1.3, T1.4, T2.3, T3.3, T3.4, T4.2 | 36 | 91 | 56% |
-| Wave 3 | T1.5, T4.3, T4.4, T5.3 | 18 | 109 | 67% |
-| Phase 2 | T1.6, T2.4, T2.5, T3.5, T4.5, T5.4, T5.5 | 31 | 140 | 86% |
-| Phase 3 | T1.7, T2.6, T3.6, T4.6, T5.6 | 22 | 162 | 100% |
+| Wave 1 | T1.1, T2.1, T2.2, T3.1, T3.2, T4.1, T5.1, T5.2 | 50 | 55 | 30% |
+| Wave 2 | T1.2, T1.3, T1.4, T2.3, T3.3, T3.4, T4.2 | 36 | 91 | 50% |
+| Wave 3 | T1.5, T4.3, T4.4, T5.3 | 18 | 109 | 60% |
+| Phase 2 | T1.6, T2.4, T2.5, T2.7, T3.5, T4.5, T5.4, T5.5 | 40 | 149 | 82% |
+| Phase 3 | T1.7, T2.6, T3.6, T4.6, T5.6, T1.8–T5.8 | 32 | 181 | 100% |
 
-**Weights used:** T1.1 = 8, T1.2 = 3, T1.3 = 5, T1.4 = 3, T1.5 = 3, T1.6 = 6, T1.7 = 4 | T2.1 = 5, T2.2 = 5, T2.3 = 6, T2.4 = 4, T2.5 = 4, T2.6 = 3 | T3.1 = 6, T3.2 = 8, T3.3 = 7, T3.4 = 5, T3.5 = 6, T3.6 = 4 | T4.1 = 5, T4.2 = 7, T4.3 = 6, T4.4 = 4, T4.5 = 4, T4.6 = 3 | T5.1 = 6, T5.2 = 7, T5.3 = 5, T5.4 = 4, T5.5 = 3, T5.6 = 8.
+**Weights used:** T1.1 = 8, T1.2 = 3, T1.3 = 5, T1.4 = 3, T1.5 = 3, T1.6 = 6, T1.7 = 4, T1.8 = 2 | T2.1 = 5, T2.2 = 5, T2.3 = 6, T2.4 = 4, T2.5 = 4, T2.6 = 3, T2.7 = 9, T2.8 = 2 | T3.1 = 6, T3.2 = 8, T3.3 = 7, T3.4 = 5, T3.5 = 6, T3.6 = 4, T3.8 = 2 | T4.1 = 5, T4.2 = 7, T4.3 = 6, T4.4 = 4, T4.5 = 4, T4.6 = 3, T4.8 = 2 | T5.1 = 6, T5.2 = 7, T5.3 = 5, T5.4 = 4, T5.5 = 3, T5.6 = 8, T5.8 = 2.
 
 ### Workload balance per member (all phases)
 
 | | Effort points | Share of total |
 |---|---|---|
 | Phase 0 (shared) | 5 | 3% |
-| Member 1 | 32 | 20% |
-| Member 2 | 27 | 17% |
-| Member 3 | 36 | 22% |
-| Member 4 | 29 | 18% |
-| Member 5 | 33 | 20% |
+| Member 1 | 34 | 20% |
+| Member 2 | 38 | 21% |
+| Member 3 | 38 | 21% |
+| Member 4 | 31 | 17% |
+| Member 5 | 35 | 19% |
 
 ### Important notes
 
 - These are **estimates**. Re-weigh the tasks after the first wave, when you know how fast your team really works, and update the percentages.
 - The percentages cover **feature work only**. They do **not** include bug fixing, polishing the Arabic UI, documentation, deployment, or exam and holiday weeks. A sensible reserve is **15 to 20% extra time** on top.
-- **67% at Gate 3 is your MVP.** If time runs short, finishing Gate 3 and polishing it is better than half-finishing Phase 2.
+- **60% at Gate 3 is your MVP.** If time runs short, finishing Gate 3 and polishing it is better than half-finishing Phase 2.
+
+---
+
+## 12. Business rules
+
+These are the eight API-enforced rules from `Business_Rules_and_Entities.md` (also specified in section 1.8 of `Yassarnalak_API_Specification.md`).
+
+| # | Rule | Enforcement |
+|---|---|---|
+| 1 | The platform never diagnoses; only a doctor records a diagnosis. Educational content includes a disclaimer. | Diagnosis ownership and content policy |
+| 2 | Only verified specialists create exercises; doctors cannot. | `SpecialistOnly` policy |
+| 3 | Unverified professionals are hidden from the directory and cannot see children. | Directory query filter and verification policy |
+| 4 | Professionals access a child only through an active child-professional link. | `IChildAccessChecker.IsLinked` |
+| 5 | Parents access only their own children; return 404 for another family's child. | `IChildAccessChecker.IsParentOf` |
+| 6 | Children cannot contact professionals, use the community, or call parent endpoints. | Role policies; return 403 |
+| 7 | A parent who is or was linked may review a professional, once per professional. | Review service and unique constraint |
+| 8 | Reported content enters admin moderation; admin actions are audited. | `Report` and `IAuditLogger` |
+
+### Current-code alignment required by the plan
+
+- Keep `Yassarnalak.Domain` free of EF Core and ASP.NET Identity references. Put account creation behind `IIdentityService` in Application and implement it in Infrastructure; application services must not depend on `UserManager`.
+- Put repository contracts in `Domain/Interfaces`; keep query-oriented `IApplicationDbContext` in Application. Make services actually use their repository contracts or remove unused ones.
+- Replace `Child.DoctorId` / `Child.SpecialistId` with `ChildProfessionalLink`; derive Doctor and Specialist from an abstract `Professional` entity. The first migration is the only migration so far: rebuild the initial schema before it is shared.
+- Use enums from `Domain/Enums` for statuses and roles. Seed roles/admin; create doctors and specialists with the correct role. Return typed conflict/not-found errors rather than plain exceptions, and protect write endpoints with policies.
+- Align backend password validation with the form (8+ characters, upper/lower/digit/special), and require unique email.
+- Configure JWT authentication, `UseAuthentication`, CORS for the Vite origins, and global exception middleware before frontend integration.
+- Pin EF Core Tools to the same 10.0.4 line as the other EF packages. Keep backend docs aligned with xUnit 2.9.3 and Swashbuckle.
+- Never commit `appsettings.json` or real connection strings. Use `appsettings.example.json` and environment/user secrets; remove the hard-coded connection string from the design-time factory.
+- Keep birth certificates, licenses, prescriptions, and other child records in private storage; serve them only through an authorization-checked API endpoint. Add refresh-token rotation/revocation, login rate limiting, standard pagination/error envelopes, and the active-slot unique index.
+
+### API conventions for every task
+
+- Successful JSON responses use `{ "success": true, "data": ..., "message": null }`. Errors use `{ "success": false, "message": "...", "errors": { } }`; validation errors are 400, unauthenticated 401, forbidden 403, hidden/absent resources 404, conflicts 409, rate limits 429, and unexpected failures 500.
+- Paged lists accept `page` and `pageSize` (default 12, maximum 50) and return `items`, `page`, `pageSize`, `totalCount`, and `totalPages`.
+- Access tokens are short lived; refresh tokens rotate and can be revoked. Rate limit login and return the standard 429 error response.
+- File URLs are never public. Birth certificates, professional licenses, prescriptions, and child records download through an authorization-checked API endpoint.
+- Before launch, decide consent, purpose, retention/deletion, hosting, and cross-border transfer for child data under Egypt's Personal Data Protection Law 151/2020 and its Executive Regulations (Decree 816/2025), with local legal review.

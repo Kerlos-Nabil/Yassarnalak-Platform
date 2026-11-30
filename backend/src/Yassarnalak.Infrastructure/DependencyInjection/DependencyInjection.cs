@@ -1,11 +1,15 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
 using Yassarnalak.Infrastructure.Persistence.Context;
 using Yassarnalak.Infrastructure.Repositories;
+using Yassarnalak.Infrastructure.Services;
 
 namespace Yassarnalak.Infrastructure.DependencyInjection;
 
@@ -35,7 +39,38 @@ public static class DependencyInjection
         })
         .AddRoles<IdentityRole>()
         .AddEntityFrameworkStores<ApplicationDbContext>();
+
         services.AddScoped<IDoctorRepository, DoctorRepository>();
+        services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+
+        var jwtSecret = configuration["Jwt:SecretKey"];
+        if (!string.IsNullOrWhiteSpace(jwtSecret))
+        {
+            services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddJwtBearer(options =>
+            {
+                options.RequireHttpsMetadata = false;
+                options.SaveToken = true;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+                    ValidateIssuer = !string.IsNullOrWhiteSpace(configuration["Jwt:Issuer"]),
+                    ValidIssuer = configuration["Jwt:Issuer"],
+                    ValidateAudience = !string.IsNullOrWhiteSpace(configuration["Jwt:Audience"]),
+                    ValidAudience = configuration["Jwt:Audience"],
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.Zero
+                };
+            });
+
+            services.AddAuthorization();
+        }
+
         return services;
     }
 }

@@ -8,9 +8,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        // Register Application layer services (mediator handlers, validators, mappers, etc.)
         services.AddScoped<IDoctorService, DoctorService>();
         services.AddScoped<IParentService, ParentService>();
+        services.AddScoped<ISpecialistService, SpecialistService>();
+        services.AddScoped<IAuthService, AuthService>();
 
         return services;
     }

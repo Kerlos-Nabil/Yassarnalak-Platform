@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -11,6 +11,8 @@ namespace Yassarnalak.Application.DTOs
         public string Email { get; set; } = null!;
 
         public string Password { get; set; } = null!;
+
+        public string? PhoneNumber { get; set; }
 
         public string? Governorate { get; set; }
         public string? Area { get; set; }

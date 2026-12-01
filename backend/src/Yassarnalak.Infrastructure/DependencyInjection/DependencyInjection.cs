@@ -70,6 +70,8 @@ public static class DependencyInjection
 
             services.AddAuthorization();
         }
+        services.AddScoped<IProfessionalRepository, ProfessionalRepository>();
+        services.AddScoped<IChildRepository, ChildRepository>();
 
         return services;
     }

@@ -24,4 +24,10 @@ public class Child : ApplicationUser
     public Doctor? Doctor { get; set; }
 
     public Specialist? Specialist { get; set; }
+
+    public ICollection<Appointment> Appointments { get; set; }
+    = new List<Appointment>();
+
+    public ICollection<ChildProfessionalLink> ProfessionalLinks { get; set; }
+    = new List<ChildProfessionalLink>();
 }

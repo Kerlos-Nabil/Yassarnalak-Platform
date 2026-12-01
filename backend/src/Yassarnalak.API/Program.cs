@@ -1,5 +1,5 @@
 using Yassarnalak.API.Extensions;
-using Yassarnalak.Application.Common;
+using Yassarnalak.Application ;
 using Yassarnalak.Infrastructure.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);

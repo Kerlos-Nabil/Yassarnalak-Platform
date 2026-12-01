@@ -245,6 +245,138 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.UseTptMappingStrategy();
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Appointment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AppointmentDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<TimeOnly>("AppointmentTime")
+                        .HasColumnType("time");
+
+                    b.Property<string>("ChildId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ParentId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ProfessionalId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("ProfessionalId", "AppointmentDate", "AppointmentTime");
+
+                    b.ToTable("Appointments");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.ChildProfessionalLink", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ChildId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ProfessionalId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfessionalId");
+
+                    b.HasIndex("ChildId", "ProfessionalId", "Status");
+
+                    b.ToTable("ChildProfessionalLinks");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.ProfessionalAvailability", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DayOfWeek")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time");
+
+                    b.Property<string>("ProfessionalId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("SlotDurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfessionalId", "DayOfWeek");
+
+                    b.ToTable("ProfessionalAvailabilities");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Qualification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ProfessionalId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfessionalId");
+
+                    b.ToTable("Qualifications");
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
                 {
                     b.HasBaseType("Yassarnalak.Domain.Entities.ApplicationUser");
@@ -299,50 +431,6 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.ToTable("child", (string)null);
                 });
 
-            modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
-                {
-                    b.HasBaseType("Yassarnalak.Domain.Entities.ApplicationUser");
-
-                    b.Property<decimal?>("AvgRating")
-                        .HasPrecision(3, 2)
-                        .HasColumnType("decimal(3,2)")
-                        .HasColumnName("avg_rating");
-
-                    b.Property<string>("Bio")
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("bio");
-
-                    b.Property<string>("ClinicAddress")
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("clinic_address");
-
-                    b.Property<string>("ClinicName")
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)")
-                        .HasColumnName("clinic_name");
-
-                    b.Property<short?>("ExperienceYears")
-                        .HasColumnType("smallint")
-                        .HasColumnName("experience_years");
-
-                    b.Property<string>("Specialty")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("specialty");
-
-                    b.Property<string>("VerificationStatus")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("pending")
-                        .HasColumnName("verification_status");
-
-                    b.ToTable("doctor", (string)null);
-                });
-
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
                 {
                     b.HasBaseType("Yassarnalak.Domain.Entities.ApplicationUser");
@@ -360,7 +448,7 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.ToTable("parent", (string)null);
                 });
 
-            modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Professional", b =>
                 {
                     b.HasBaseType("Yassarnalak.Domain.Entities.ApplicationUser");
 
@@ -377,11 +465,26 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("experience_years");
 
-                    b.Property<string>("Specialization")
+                    b.Property<string>("LicenseNo")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ReviewCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Specialty")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)")
-                        .HasColumnName("specialization");
+                        .HasColumnName("specialty");
 
                     b.Property<string>("VerificationStatus")
                         .IsRequired()
@@ -390,6 +493,42 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("pending")
                         .HasColumnName("verification_status");
+
+                    b.Property<string>("Workplace")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.ToTable("Professional");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
+                {
+                    b.HasBaseType("Yassarnalak.Domain.Entities.Professional");
+
+                    b.Property<string>("ClinicAddress")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("clinic_address");
+
+                    b.Property<string>("ClinicName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("clinic_name");
+
+                    b.Property<decimal?>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.ToTable("doctor", (string)null);
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
+                {
+                    b.HasBaseType("Yassarnalak.Domain.Entities.Professional");
+
+                    b.Property<string>("Specialization")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("specialization");
 
                     b.ToTable("specialist", (string)null);
                 });
@@ -445,6 +584,74 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Appointment", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Child", "Child")
+                        .WithMany("Appointments")
+                        .HasForeignKey("ChildId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
+                        .WithMany("Appointments")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Professional", "Professional")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Child");
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("Professional");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.ChildProfessionalLink", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Child", "Child")
+                        .WithMany("ProfessionalLinks")
+                        .HasForeignKey("ChildId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Professional", "Professional")
+                        .WithMany("ChildLinks")
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Child");
+
+                    b.Navigation("Professional");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.ProfessionalAvailability", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Professional", "Professional")
+                        .WithMany("Availabilities")
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Professional");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Qualification", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Professional", "Professional")
+                        .WithMany("Qualifications")
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Professional");
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
                 {
                     b.HasOne("Yassarnalak.Domain.Entities.Doctor", "Doctor")
@@ -476,15 +683,6 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.Navigation("Specialist");
                 });
 
-            modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
-                {
-                    b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
-                        .WithOne()
-                        .HasForeignKey("Yassarnalak.Domain.Entities.Doctor", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
                 {
                     b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
@@ -494,21 +692,57 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Professional", b =>
                 {
                     b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
                         .WithOne()
-                        .HasForeignKey("Yassarnalak.Domain.Entities.Specialist", "Id")
+                        .HasForeignKey("Yassarnalak.Domain.Entities.Professional", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
                 {
-                    b.Navigation("Children");
+                    b.HasOne("Yassarnalak.Domain.Entities.Professional", null)
+                        .WithOne()
+                        .HasForeignKey("Yassarnalak.Domain.Entities.Doctor", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Professional", null)
+                        .WithOne()
+                        .HasForeignKey("Yassarnalak.Domain.Entities.Specialist", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
+                {
+                    b.Navigation("Appointments");
+
+                    b.Navigation("ProfessionalLinks");
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
+                {
+                    b.Navigation("Appointments");
+
+                    b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Professional", b =>
+                {
+                    b.Navigation("Availabilities");
+
+                    b.Navigation("ChildLinks");
+
+                    b.Navigation("Qualifications");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
                 {
                     b.Navigation("Children");
                 });

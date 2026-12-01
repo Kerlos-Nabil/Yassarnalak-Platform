@@ -1,6 +1,6 @@
 namespace Yassarnalak.Domain.Entities;
 
-public class Specialist : ApplicationUser
+public class Specialist : Professional
 {
     public string Specialization { get; set; } = null!;
     public short? ExperienceYears { get; set; }

@@ -15,9 +15,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<Child> Children { get; set; } = null!;
 
     public DbSet<Doctor> Doctors { get; set; } = null!;
-
+    public DbSet<ProfessionalAvailability> ProfessionalAvailabilities { get; set; } = null!;
+    public DbSet<ChildProfessionalLink> ChildProfessionalLinks { get; set; } = null!;
+    public DbSet<Appointment> Appointments { get; set; } = null!;
     public DbSet<Specialist> Specialists { get; set; } = null!;
-
+    public DbSet<Qualification> Qualifications { get; set; } = null!;
     public DbSet<Parent> Parents { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)

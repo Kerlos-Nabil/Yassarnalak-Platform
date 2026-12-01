@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<IParentService, ParentService>();
         services.AddScoped<ISpecialistService, SpecialistService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IChildService, ChildService>();
 
         return services;
     }

@@ -1,0 +1,12 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
+using Yassarnalak.Application.DTOs;
+
+namespace Yassarnalak.Application.Interfaces
+{
+    public interface IChildService
+    {
+        Task<ChildDto> CreateChildAsync(CreateChildDto dto);
+    }
+}

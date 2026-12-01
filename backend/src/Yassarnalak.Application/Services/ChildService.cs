@@ -28,14 +28,13 @@ public class ChildService : IChildService
         _currentUser = currentUser;
     }
 
+    // #8 Add child
     public async Task<ChildDto> CreateChildAsync(CreateChildDto dto)
     {
-        var parentId = _currentUser.UserId
-            ?? throw new UnauthorizedAccessException("User is not authenticated.");
+        var parentId = GetCurrentParentId();
 
         // 1) Validation
-        if (string.IsNullOrWhiteSpace(dto.Name))
-            throw new ArgumentException("Name is required.");
+        ValidateNameAndBirthDate(dto.Name, dto.BirthDate);
 
         if (string.IsNullOrWhiteSpace(dto.Username))
             throw new ArgumentException("Username is required.");
@@ -43,9 +42,6 @@ public class ChildService : IChildService
         var gender = dto.Gender?.Trim().ToLowerInvariant();
         if (gender is not ("male" or "female"))
             throw new ArgumentException("Gender must be 'male' or 'female'.");
-
-        if (dto.BirthDate > DateOnly.FromDateTime(DateTime.UtcNow))
-            throw new ArgumentException("Birth date cannot be in the future.");
 
         if (!IsValidPin(dto.Pin))
             throw new ArgumentException("PIN must be 4 to 6 digits.");
@@ -91,6 +87,109 @@ public class ChildService : IChildService
         await _userManager.AddToRoleAsync(child, "Child");
 
         return ToDto(child);
+    }
+
+    // #9 List my children
+    public async Task<List<ChildDto>> GetMyChildrenAsync()
+    {
+        var parentId = GetCurrentParentId();
+
+        var children = await _context.Children
+            .AsNoTracking()
+            .Where(c => c.ParentId == parentId && c.IsActive)
+            .OrderBy(c => c.FullName)
+            .ToListAsync();
+
+        return children.Select(ToDto).ToList();
+    }
+
+    // #10 Child details
+    public async Task<ChildDto> GetChildAsync(string id)
+    {
+        var parentId = GetCurrentParentId();
+
+        var child = await GetOwnedChildAsync(id, parentId);
+
+        return ToDto(child);
+    }
+
+    // #11 Update child
+    public async Task<ChildDto> UpdateChildAsync(string id, UpdateChildDto dto)
+    {
+        var parentId = GetCurrentParentId();
+
+        ValidateNameAndBirthDate(dto.Name, dto.BirthDate);
+
+        if (dto.Avatar is { Length: > 255 })
+            throw new ArgumentException("Avatar must be at most 255 characters.");
+
+        var child = await GetOwnedChildAsync(id, parentId);
+
+        child.FullName = dto.Name.Trim();
+        child.BirthDate = dto.BirthDate;
+        child.LearningDifficulty = dto.LearningDifficulty;
+        child.Avatar = dto.Avatar;
+
+        await _context.SaveChangesAsync();
+
+        return ToDto(child);
+    }
+
+    // #12 Deactivate child (soft delete)
+    public async Task DeactivateChildAsync(string id)
+    {
+        var parentId = GetCurrentParentId();
+
+        var child = await GetOwnedChildAsync(id, parentId);
+
+        child.IsActive = false;
+
+        await _context.SaveChangesAsync();
+    }
+
+    // #13 Reset child PIN
+    public async Task ResetPinAsync(string id, ResetPinDto dto)
+    {
+        var parentId = GetCurrentParentId();
+
+        if (!IsValidPin(dto.Pin))
+            throw new ArgumentException("PIN must be 4 to 6 digits.");
+
+        var child = await GetOwnedChildAsync(id, parentId);
+
+        child.PasswordHash = _passwordHasher.HashPassword(child, dto.Pin);
+        child.SecurityStamp = Guid.NewGuid().ToString();
+
+        // Clears any lockout
+        child.AccessFailedCount = 0;
+        child.LockoutEnd = null;
+
+        await _context.SaveChangesAsync();
+    }
+
+    // ----- Helpers -----
+
+    private string GetCurrentParentId() =>
+        _currentUser.UserId
+        ?? throw new UnauthorizedAccessException("User is not authenticated.");
+
+    // Rule 5: a parent sees only their own children.
+    // Someone else's child (or an inactive one) is reported as "not found" (404).
+    private async Task<Child> GetOwnedChildAsync(string id, string parentId)
+    {
+        var child = await _context.Children
+            .FirstOrDefaultAsync(c => c.Id == id && c.ParentId == parentId && c.IsActive);
+
+        return child ?? throw new KeyNotFoundException("Child not found.");
+    }
+
+    private static void ValidateNameAndBirthDate(string? name, DateOnly birthDate)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name is required.");
+
+        if (birthDate > DateOnly.FromDateTime(DateTime.UtcNow))
+            throw new ArgumentException("Birth date cannot be in the future.");
     }
 
     private static bool IsValidPin(string? pin) =>

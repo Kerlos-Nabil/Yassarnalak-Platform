@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Enums;
 
 namespace Yassarnalak.Infrastructure.Persistence.Configurations;
 
@@ -14,10 +15,15 @@ public class UserConfiguration : IEntityTypeConfiguration<ApplicationUser>
             .HasMaxLength(150)
             .IsRequired();
 
+        builder.Property(u => u.IsActive)
+            .IsRequired()
+            .HasDefaultValue(true);
+
         builder.Property(u => u.Status)
+            .HasConversion<string>()
             .HasMaxLength(20)
             .IsRequired()
-            .HasDefaultValue("active");
+            .HasDefaultValue(UserStatus.Active);
 
         builder.Property(u => u.Governorate)
             .HasMaxLength(100);

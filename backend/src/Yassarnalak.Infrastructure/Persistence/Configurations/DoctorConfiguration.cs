@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Enums;
 
 namespace Yassarnalak.Infrastructure.Persistence.Configurations;
 
@@ -14,6 +15,14 @@ public class DoctorConfiguration : IEntityTypeConfiguration<Doctor>
             .HasColumnName("specialty")
             .HasMaxLength(100)
             .IsRequired();
+
+        builder.Property(d => d.LicenseNo)
+            .HasColumnName("license_no")
+            .HasMaxLength(100);
+
+        builder.Property(d => d.Workplace)
+            .HasColumnName("workplace")
+            .HasMaxLength(150);
 
         builder.Property(d => d.ClinicName)
             .HasColumnName("clinic_name")
@@ -32,9 +41,21 @@ public class DoctorConfiguration : IEntityTypeConfiguration<Doctor>
 
         builder.Property(d => d.VerificationStatus)
             .HasColumnName("verification_status")
+            .HasConversion<string>()
             .HasMaxLength(20)
             .IsRequired()
-            .HasDefaultValue("pending");
+            .HasDefaultValue(VerificationStatus.Pending);
+
+        builder.Property(d => d.RejectionReason)
+            .HasColumnName("rejection_reason")
+            .HasMaxLength(500);
+
+        builder.Property(d => d.ReviewedBy)
+            .HasColumnName("reviewed_by")
+            .HasMaxLength(450);
+
+        builder.Property(d => d.ReviewedAt)
+            .HasColumnName("reviewed_at");
 
         builder.Property(d => d.AvgRating)
             .HasColumnName("avg_rating")

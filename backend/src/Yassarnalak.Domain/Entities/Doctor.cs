@@ -3,7 +3,7 @@ namespace Yassarnalak.Domain.Entities;
 public class Doctor : ApplicationUser
 {
     public string Specialty { get; set; } = null!;
-
+    
     public string? ClinicName { get; set; }
 
     public string? ClinicAddress { get; set; }
@@ -12,9 +12,26 @@ public class Doctor : ApplicationUser
 
     public string? Bio { get; set; }
 
-    public string VerificationStatus { get; set; } = "pending";
+    public VerificationStatus VerificationStatus { get; set; } = VerificationStatus.Pending;
 
     public decimal? AvgRating { get; set; }
 
     public ICollection<Child> Children { get; set; } = new List<Child>();
+
+    public string? LicenseNo { get; set; }
+
+    public string? Workplace { get; set; }
+
+    public string? RejectionReason { get; set; }
+
+    public string? ReviewedBy { get; set; }
+
+    public DateTimeOffset? ReviewedAt { get; set; }
+
+    public decimal Price { get; set; }
+
+    public string? WorkDaysJson { get; set; }
+
+    public string? SlotsJson { get; set; }
+
 }

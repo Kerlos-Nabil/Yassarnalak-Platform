@@ -68,7 +68,7 @@ public class AuthService : IAuthService
             PhoneNumber = user.PhoneNumber,
             Governorate = user.Governorate,
             Area = user.Area,
-            Status = user.Status,
+            Status = user.Status.ToString().ToLower(),
             Role = roles.FirstOrDefault() ?? "User",
             CreatedAt = user.CreatedAt
         };

@@ -41,6 +41,17 @@ public class ChildConfiguration : IEntityTypeConfiguration<Child>
             .HasColumnName("avatar")
             .HasMaxLength(255);
 
+        builder.Property(c => c.LearningDifficulty)
+            .HasColumnName("learning_difficulty")
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+
+        builder.Property(c => c.IsActive)
+            .HasColumnName("is_active")
+            .HasDefaultValue(true)
+            .IsRequired();
+
         builder.Property(c => c.BirthCertificateUrl)
             .HasColumnName("birth_certificate_url")
             .HasMaxLength(500);

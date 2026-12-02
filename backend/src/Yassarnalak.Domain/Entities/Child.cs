@@ -1,3 +1,5 @@
+
+using Yassarnalak.Domain.Enums;
 namespace Yassarnalak.Domain.Entities;
 
 public class Child : ApplicationUser
@@ -24,4 +26,10 @@ public class Child : ApplicationUser
     public Doctor? Doctor { get; set; }
 
     public Specialist? Specialist { get; set; }
+
+    public LearningDifficulty LearningDifficulty { get; set; } = LearningDifficulty.Unknown;
+
+    public bool IsActive { get; set; } = true;
+
+
 }

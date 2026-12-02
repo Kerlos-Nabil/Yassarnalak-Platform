@@ -14,7 +14,7 @@ internal static class ExerciseMappings
         LayoutKey = template.LayoutKey,
         Fields = template.Fields.Select(f => new TemplateFieldDto
         {
-            Key = f.Key,
+            Key = f.key,
             Label = f.Label,
             Required = f.Required,
             HelpText = f.HelpText,

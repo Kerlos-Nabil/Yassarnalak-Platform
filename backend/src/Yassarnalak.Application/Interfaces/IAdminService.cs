@@ -1,0 +1,18 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
+using Yassarnalak.Application.DTOs;
+using Yassarnalak.Application.Common;
+namespace Yassarnalak.Application.Interfaces
+{
+    public interface IAdminService
+    {
+        Task<PagedResult<ProfessionalSummaryDto>> GetProfessionalsAsync(
+            string? status = "pending",
+        int page = 1,
+        int pageSize = 12,
+        CancellationToken cancellationToken = default);
+            
+
+    }
+}

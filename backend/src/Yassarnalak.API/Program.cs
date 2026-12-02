@@ -1,6 +1,7 @@
 using Yassarnalak.API.Extensions;
 using Yassarnalak.Application.Common;
 using Yassarnalak.Infrastructure.DependencyInjection;
+using Yassarnalak.Infrastructure.Persistence.Seed;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,5 +28,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Seed starter exercise templates (database must already be migrated)
+await app.Services.SeedDatabaseAsync();
 
 app.Run();

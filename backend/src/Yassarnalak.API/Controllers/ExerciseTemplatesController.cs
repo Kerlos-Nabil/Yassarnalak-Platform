@@ -25,4 +25,19 @@ public class ExerciseTemplatesController : ControllerBase
         var templates = await _templateService.GetAllAsync(ct);
         return Ok(ApiResponse<List<ExerciseTemplateDto>>.Ok(templates));
     }
+
+    // #37
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(string id, CancellationToken ct)
+    {
+        try
+        {
+            var template = await _templateService.GetByIdAsync(id, ct);
+            return Ok(ApiResponse<ExerciseTemplateDto>.Ok(template));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { success = false, data = (object?)null, message = ex.Message });
+        }
+    }
 }

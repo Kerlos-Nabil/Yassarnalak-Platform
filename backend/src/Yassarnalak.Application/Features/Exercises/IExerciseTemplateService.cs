@@ -8,6 +8,8 @@ namespace Yassarnalak.Application.Features.Exercises
     public interface IExerciseTemplateService
     {
         Task<List<ExerciseTemplateDto>> GetAllAsync(CancellationToken ct = default);
+
+        Task<ExerciseTemplateDto> GetByIdAsync(string id, CancellationToken ct = default);
     }
 
 }

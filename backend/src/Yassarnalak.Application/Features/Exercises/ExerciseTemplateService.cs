@@ -23,4 +23,14 @@ public class ExerciseTemplateService : IExerciseTemplateService
 
         return templates.Select(t => t.ToDto()).ToList();
     }
+
+    public async Task<ExerciseTemplateDto> GetByIdAsync(string id, CancellationToken ct = default)
+    {
+        var template = await _db.ExerciseTemplates
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw new KeyNotFoundException($"Template '{id}' was not found.");
+
+        return template.ToDto();
+    }
 }

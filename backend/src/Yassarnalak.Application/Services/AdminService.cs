@@ -96,4 +96,87 @@ public class AdminService : IAdminService
             TotalPages = totalPages
         };
     }
+
+
+
+
+    public async Task ApproveProfessionalAsync(
+string adminId,
+string professionalId,
+CancellationToken cancellationToken = default)
+    {
+        var doctor = await _context.Doctors
+            .FirstOrDefaultAsync(d => d.Id == professionalId, cancellationToken);
+
+        if (doctor is not null)
+        {
+            doctor.VerificationStatus = VerificationStatus.Approved;
+            doctor.RejectionReason = null;
+            doctor.ReviewedBy = adminId;
+            doctor.ReviewedAt = DateTimeOffset.UtcNow;
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        var specialist = await _context.Specialists
+            .FirstOrDefaultAsync(s => s.Id == professionalId, cancellationToken);
+
+        if (specialist is not null)
+        {
+            specialist.VerificationStatus = VerificationStatus.Approved;
+            specialist.RejectionReason = null;
+            specialist.ReviewedBy = adminId;
+            specialist.ReviewedAt = DateTimeOffset.UtcNow;
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        throw new KeyNotFoundException($"Professional with id '{professionalId}' was not found.");
+    }
+
+    public async Task RejectProfessionalAsync(
+        string adminId,
+        string professionalId,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("Rejection reason is required.", nameof(reason));
+        }
+
+        var doctor = await _context.Doctors
+            .FirstOrDefaultAsync(d => d.Id == professionalId, cancellationToken);
+
+        if (doctor is not null)
+        {
+            doctor.VerificationStatus = VerificationStatus.Rejected;
+            doctor.RejectionReason = reason.Trim();
+            doctor.ReviewedBy = adminId;
+            doctor.ReviewedAt = DateTimeOffset.UtcNow;
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        var specialist = await _context.Specialists
+            .FirstOrDefaultAsync(s => s.Id == professionalId, cancellationToken);
+
+        if (specialist is not null)
+        {
+            specialist.VerificationStatus = VerificationStatus.Rejected;
+            specialist.RejectionReason = reason.Trim();
+            specialist.ReviewedBy = adminId;
+            specialist.ReviewedAt = DateTimeOffset.UtcNow;
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        throw new KeyNotFoundException($"Professional with id '{professionalId}' was not found.");
+    }
+
+
 }

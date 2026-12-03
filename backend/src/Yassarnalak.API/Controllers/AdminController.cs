@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using Yassarnalak.Application.Common;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.DTOs;
@@ -40,4 +41,53 @@ public class AdminController : ControllerBase
             return BadRequest(ApiResponse<object>.FailureResponse(ex.Message));
         }
     }
+
+
+    [HttpPost("professionals/{id}/approve")]
+    public async Task<IActionResult> ApproveProfessional(
+        [FromRoute] string id,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "test-admin";
+            await _adminService.ApproveProfessionalAsync(adminId, id, cancellationToken);
+            return Ok(ApiResponse<object?>.SuccessResponse(null, "Professional approved successfully."));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+    }
+
+    [HttpPost("professionals/{id}/reject")]
+    public async Task<IActionResult> RejectProfessional(
+        [FromRoute] string id,
+        [FromBody] RejectProfessionalDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "test-admin";
+            await _adminService.RejectProfessionalAsync(adminId, id, dto.Reason, cancellationToken);
+            return Ok(ApiResponse<object?>.SuccessResponse(null, "Professional rejected successfully."));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+    }
+
 }

@@ -12,7 +12,17 @@ namespace Yassarnalak.Application.Interfaces
         int page = 1,
         int pageSize = 12,
         CancellationToken cancellationToken = default);
-            
+
+        Task ApproveProfessionalAsync(
+            string adminId,
+            string professionalId,
+            CancellationToken cancellationToken = default);
+        Task RejectProfessionalAsync(
+            string adminId,
+            string professionalId,
+            string reason,
+            CancellationToken cancellationToken = default);
+
 
     }
 }

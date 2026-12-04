@@ -193,7 +193,8 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");
@@ -280,6 +281,79 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogEntries");
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AudioText")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("audio_text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LearningDifficulty")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("learning_difficulty");
+
+                    b.Property<string>("Level")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("level");
+
+                    b.Property<string>("PrivateNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("private_note");
+
+                    b.Property<string>("SkillArea")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("skill_area");
+
+                    b.Property<string>("SpecialistId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("specialist_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TemplateId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("template_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemplateId");
+
+                    b.HasIndex("SpecialistId", "Status")
+                        .HasDatabaseName("ix_exercise_specialist_status");
+
+                    b.ToTable("exercise", (string)null);
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.ExerciseTemplate", b =>
                 {
                     b.Property<string>("Id")
@@ -344,12 +418,6 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)")
                         .HasColumnName("gender");
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true)
-                        .HasColumnName("is_active");
 
                     b.Property<string>("LearningDifficulty")
                         .IsRequired()
@@ -583,6 +651,75 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Specialist", "Specialist")
+                        .WithMany()
+                        .HasForeignKey("SpecialistId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.ExerciseTemplate", "Template")
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.OwnsMany("Yassarnalak.Domain.Entities.ExerciseQuestion", "Questions", b1 =>
+                        {
+                            b1.Property<Guid>("ExerciseId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("CorrectOptionId");
+
+                            b1.Property<string>("Question")
+                                .IsRequired();
+
+                            b1.HasKey("ExerciseId", "__synthesizedOrdinal");
+
+                            b1.ToTable("exercise");
+
+                            b1
+                                .ToJson("questions")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ExerciseId");
+
+                            b1.OwnsMany("Yassarnalak.Domain.Entities.ExerciseOption", "Options", b2 =>
+                                {
+                                    b2.Property<Guid>("ExerciseQuestionExerciseId");
+
+                                    b2.Property<int>("ExerciseQuestion__synthesizedOrdinal");
+
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAddOrUpdate();
+
+                                    b2.Property<string>("Id");
+
+                                    b2.Property<string>("Text")
+                                        .IsRequired();
+
+                                    b2.HasKey("ExerciseQuestionExerciseId", "ExerciseQuestion__synthesizedOrdinal", "__synthesizedOrdinal");
+
+                                    b2.ToTable("exercise");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("ExerciseQuestionExerciseId", "ExerciseQuestion__synthesizedOrdinal");
+                                });
+
+                            b1.Navigation("Options");
+                        });
+
+                    b.Navigation("Questions");
+
+                    b.Navigation("Specialist");
+
+                    b.Navigation("Template");
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.ExerciseTemplate", b =>

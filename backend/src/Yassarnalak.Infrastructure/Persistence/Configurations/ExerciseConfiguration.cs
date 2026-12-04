@@ -1,0 +1,93 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Yassarnalak.Domain.Entities;
+
+namespace Yassarnalak.Infrastructure.Persistence.Configurations;
+
+public class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
+{
+    public void Configure(EntityTypeBuilder<Exercise> builder)
+    {
+        builder.ToTable("exercise");
+
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Id)
+            .HasColumnName("id")
+            .ValueGeneratedNever(); // the entity generates its own Guid
+
+        builder.Property(e => e.SpecialistId)
+            .HasColumnName("specialist_id")
+            .HasMaxLength(450) // same length Identity uses for user ids
+            .IsRequired();
+
+        builder.Property(e => e.TemplateId)
+            .HasColumnName("template_id")
+            .HasMaxLength(50)
+            .IsRequired();
+
+        builder.Property(e => e.Title)
+            .HasColumnName("title")
+            .HasMaxLength(150)
+            .IsRequired();
+
+        builder.Property(e => e.LearningDifficulty)
+            .HasColumnName("learning_difficulty")
+            .HasConversion<string>() // store "Dyslexia" as text, not 1
+            .HasMaxLength(20);
+
+        builder.Property(e => e.SkillArea)
+            .HasColumnName("skill_area")
+            .HasMaxLength(50);
+
+        builder.Property(e => e.Level)
+            .HasColumnName("level")
+            .HasConversion<string>()
+            .HasMaxLength(10);
+
+        builder.Property(e => e.AudioText)
+            .HasColumnName("audio_text")
+            .HasMaxLength(200);
+
+        builder.Property(e => e.PrivateNote)
+            .HasColumnName("private_note")
+            .HasMaxLength(1000);
+
+        builder.Property(e => e.Status)
+            .HasColumnName("status")
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+
+        builder.Property(e => e.CreatedAt)
+            .HasColumnName("created_at")
+            .HasColumnType("datetimeoffset")
+            .IsRequired();
+
+        builder.Property(e => e.UpdatedAt)
+            .HasColumnName("updated_at")
+            .HasColumnType("datetimeoffset")
+            .IsRequired();
+
+        // Questions and their options are stored as one JSON column.
+        builder.OwnsMany(e => e.Questions, questions =>
+        {
+            questions.ToJson("questions");
+            questions.OwnsMany(q => q.Options);
+        });
+
+        builder.HasOne(e => e.Specialist)
+            .WithMany()
+            .HasForeignKey(e => e.SpecialistId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasOne(e => e.Template)
+            .WithMany()
+            .HasForeignKey(e => e.TemplateId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Endpoint #39 filters by owner and usually by status.
+        builder.HasIndex(e => new { e.SpecialistId, e.Status })
+            .HasDatabaseName("ix_exercise_specialist_status");
+    }
+}

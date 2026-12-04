@@ -1,6 +1,47 @@
-@Yassarnalak.API_HostAddress = http://localhost:5176
+@host = http://localhost:5176
+@token = PASTE_SPECIALIST_TOKEN_HERE
 
-GET {{Yassarnalak.API_HostAddress}}/weatherforecast/
-Accept: application/json
+### #38 Create minimal draft
+POST {{host}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
 
-###
+{
+  "templateId": "listen-choose",
+  "title": "Nature words"
+}
+
+### #38 Create full draft
+POST {{host}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "كلمات الطبيعة",
+  "learningDifficulty": "dyslexia",
+  "skillArea": "reading",
+  "level": "easy",
+  "questions": [
+    {
+      "question": "اختر الكلمة الصحيحة",
+      "options": [
+        { "id": "o1", "text": "شَمْس" },
+        { "id": "o2", "text": "سَمْش" }
+      ],
+      "correctOptionId": "o1"
+    }
+  ],
+  "audioText": "شَمْس",
+  "privateNote": "Focus on the initial sound"
+}
+
+### #38 Unknown template must be 400
+POST {{host}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "does-not-exist",
+  "title": "Bad template reference"
+}

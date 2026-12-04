@@ -22,6 +22,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     public DbSet<ExerciseTemplate> ExerciseTemplates { get; set; } = null!;
 
+    public DbSet<Exercise> Exercises { get; set; } = null!;
+
 
     public DbSet<AuditLogEntry> AuditLogEntries { get; set; } = null!;
 

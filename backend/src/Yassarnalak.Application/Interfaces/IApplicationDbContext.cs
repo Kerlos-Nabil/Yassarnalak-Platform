@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Domain.Entities;
 
@@ -15,6 +16,8 @@ public interface IApplicationDbContext
 
     DbSet<Child> Children { get; }
 
+    DbSet<IdentityUserRole<string>> UserRoles { get; }
+    DbSet<IdentityRole> Roles { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

@@ -23,6 +23,27 @@ namespace Yassarnalak.Application.Interfaces
             string reason,
             CancellationToken cancellationToken = default);
 
+        Task<PagedResult<AdminUserDto>> GetUsersAsync(
+    string? role,
+    string? status,
+    string? search,
+    int page = 1,
+    int pageSize = 12,
+    CancellationToken cancellationToken = default);
+
+
+
+
+        Task DisableUserAsync(
+    string adminId,
+    string targetUserId,
+    string reason,
+    CancellationToken cancellationToken = default);
+
+        Task EnableUserAsync(
+            string adminId,
+            string targetUserId,
+            CancellationToken cancellationToken = default);
 
     }
 }

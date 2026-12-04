@@ -90,4 +90,60 @@ public class AdminController : ControllerBase
         }
     }
 
+    [HttpPost("users/{id}/disable")]
+    public async Task<IActionResult> DisableUser(
+    [FromRoute] string id,
+    [FromBody] DisableUserDto dto,
+    CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                          ?? throw new UnauthorizedAccessException("Admin identifier not found in token.");
+
+            await _adminService.DisableUserAsync(adminId, id, dto.Reason, cancellationToken);
+            return Ok(ApiResponse<object?>.SuccessResponse(null, "User disabled successfully."));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+    }
+
+    [HttpPost("users/{id}/enable")]
+    public async Task<IActionResult> EnableUser(
+        [FromRoute] string id,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                          ?? throw new UnauthorizedAccessException("Admin identifier not found in token.");
+
+            await _adminService.EnableUserAsync(adminId, id, cancellationToken);
+            return Ok(ApiResponse<object?>.SuccessResponse(null, "User enabled successfully."));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+    }
+
+
 }

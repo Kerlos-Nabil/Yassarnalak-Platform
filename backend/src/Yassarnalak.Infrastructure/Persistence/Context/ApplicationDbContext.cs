@@ -20,6 +20,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     public DbSet<Parent> Parents { get; set; } = null!;
 
+    public DbSet<ExerciseTemplate> ExerciseTemplates { get; set; } = null!;
+
 
     public DbSet<AuditLogEntry> AuditLogEntries { get; set; } = null!;
 

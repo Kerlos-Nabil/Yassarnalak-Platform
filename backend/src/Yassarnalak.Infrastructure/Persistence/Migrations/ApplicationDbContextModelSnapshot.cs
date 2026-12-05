@@ -280,6 +280,42 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogEntries");
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.ExerciseTemplate", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("LayoutKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("layout_key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SkillArea")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("skill_area");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("exercise_template", (string)null);
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
                 {
                     b.HasBaseType("Yassarnalak.Domain.Entities.ApplicationUser");
@@ -547,6 +583,44 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.ExerciseTemplate", b =>
+                {
+                    b.OwnsMany("Yassarnalak.Domain.Entities.TemplateField", "Fields", b1 =>
+                        {
+                            b1.Property<string>("ExerciseTemplateId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("HelpText");
+
+                            b1.Property<string>("Label")
+                                .IsRequired();
+
+                            b1.Property<int?>("Max");
+
+                            b1.Property<int?>("Min");
+
+                            b1.Property<bool>("Required");
+
+                            b1.Property<string>("key")
+                                .IsRequired();
+
+                            b1.HasKey("ExerciseTemplateId", "__synthesizedOrdinal");
+
+                            b1.ToTable("exercise_template");
+
+                            b1
+                                .ToJson("fields")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ExerciseTemplateId");
+                        });
+
+                    b.Navigation("Fields");
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>

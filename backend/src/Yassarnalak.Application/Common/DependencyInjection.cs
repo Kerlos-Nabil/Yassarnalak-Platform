@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Yassarnalak.Application.Features.Exercises;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Application.Services;
 
@@ -13,6 +14,8 @@ public static class DependencyInjection
         services.AddScoped<ISpecialistService, SpecialistService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IChildService, ChildService>();
+
+        services.AddScoped<IExerciseTemplateService, ExerciseTemplateService>();
 
         return services;
     }

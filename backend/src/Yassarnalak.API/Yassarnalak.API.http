@@ -45,3 +45,31 @@ Content-Type: application/json
   "templateId": "does-not-exist",
   "title": "Bad template reference"
 }
+
+### #39 List all my exercises (archived hidden)
+GET {{host}}/api/exercises
+Authorization: Bearer {{token}}
+
+### #39 Filter by status and level
+GET {{host}}/api/exercises?status=draft&level=easy
+Authorization: Bearer {{token}}
+
+### #39 Filter by skill area and search
+GET {{host}}/api/exercises?skillArea=reading&search=Nature
+Authorization: Bearer {{token}}
+
+### #39 Paging (second page, one item per page)
+GET {{host}}/api/exercises?page=2&pageSize=1
+Authorization: Bearer {{token}}
+
+### #39 Page size is clamped to 50
+GET {{host}}/api/exercises?pageSize=100
+Authorization: Bearer {{token}}
+
+### #39 Archived items only
+GET {{host}}/api/exercises?status=archived
+Authorization: Bearer {{token}}
+
+### #39 Invalid status must be 400
+GET {{host}}/api/exercises?status=draftt
+Authorization: Bearer {{token}}

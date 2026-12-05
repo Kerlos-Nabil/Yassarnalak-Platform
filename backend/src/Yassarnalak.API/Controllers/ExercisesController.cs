@@ -58,4 +58,27 @@ public class ExercisesController : ControllerBase
             });
         }
     }
+
+    // #39
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] ExerciseListQuery query,
+        CancellationToken ct)
+    {
+        var specialistId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrEmpty(specialistId))
+        {
+            return Unauthorized(new
+            {
+                success = false,
+                data = (object?)null,
+                message = "Invalid user identifier in token."
+            });
+        }
+
+        var result = await _exerciseService.ListMineAsync(specialistId, query, ct);
+
+        return Ok(ApiResponse<PagedResult<ExerciseListItemDto>>.Ok(result));
+    }
 }

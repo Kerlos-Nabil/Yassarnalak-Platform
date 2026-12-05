@@ -20,6 +20,15 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     public DbSet<Parent> Parents { get; set; } = null!;
 
+    public DbSet<ExerciseTemplate> ExerciseTemplates { get; set; } = null!;
+
+    public DbSet<Exercise> Exercises { get; set; } = null!;
+
+    public DbSet<Question> Questions { get; set; } = null!;
+
+    public DbSet<Answer> Answers { get; set; } = null!;
+
+    public DbSet<QuestionLike> QuestionLikes { get; set; } = null!;
 
     public DbSet<AuditLogEntry> AuditLogEntries { get; set; } = null!;
     protected override void OnModelCreating(ModelBuilder builder)

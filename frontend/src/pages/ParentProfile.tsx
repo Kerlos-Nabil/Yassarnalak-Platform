@@ -46,10 +46,11 @@ export function ParentProfile() {
 
   const childChip = confirmedCase ? `تحت المتابعة — ${conditionLabel(confirmedCase.condition)}` : latest ? 'تم الكشف — لم يتأكد التشخيص' : upcoming.length ? 'بانتظار الكشف' : 'لم يُشخَّص بعد';
 
-  const tiles = [
+  const tiles: { icon: React.ReactNode; label: string; to?: string; href?: string }[] = [
   { icon: <SearchIcon className="h-6 w-6" aria-hidden="true" />, label: 'ابحث عن دكتور قريب منك', to: '/doctors' },
   { icon: <UsersRoundIcon className="h-6 w-6" aria-hidden="true" />, label: 'مجتمع الأهالي', to: '/community' },
-  { icon: <BookOpenIcon className="h-6 w-6" aria-hidden="true" />, label: 'الأدلة والمعرفة', href: '/#difficulties' },
+  { icon: <BookOpenIcon className="h-6 w-6" aria-hidden="true" />, label: 'اسأل أخصائي', to: '/community/ask' },
+  { icon: <FileTextIcon className="h-6 w-6" aria-hidden="true" />, label: 'أسئلتي', to: '/community/my-questions' },
   { icon: <PlayCircleIcon className="h-6 w-6" aria-hidden="true" />, label: 'تمرين تجريبي', to: '/exercise' }];
 
   const tileClass = 'flex min-h-[56px] items-center gap-3 rounded-2xl px-3 font-semibold text-ink transition-colors duration-200 hover:bg-primary-light hover:text-primary';

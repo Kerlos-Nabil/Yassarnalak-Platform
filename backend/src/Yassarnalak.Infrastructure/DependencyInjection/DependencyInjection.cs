@@ -38,10 +38,14 @@ public static class DependencyInjection
             options.Password.RequireUppercase = false;
         })
         .AddRoles<IdentityRole>()
-        .AddEntityFrameworkStores<ApplicationDbContext>();
+        .AddEntityFrameworkStores<ApplicationDbContext>()
+        .AddDefaultTokenProviders();
 
         services.AddScoped<IDoctorRepository, DoctorRepository>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+
         services.AddScoped<IAuditLogger, AuditLogger>();
         var jwtSecret = configuration["Jwt:SecretKey"];
         if (!string.IsNullOrWhiteSpace(jwtSecret))

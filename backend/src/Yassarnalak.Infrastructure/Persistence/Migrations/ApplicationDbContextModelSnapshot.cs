@@ -155,6 +155,45 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Answer", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("nvarchar(3000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("QuestionId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("question_id");
+
+                    b.Property<string>("SpecialistId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("specialist_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId")
+                        .IsUnique();
+
+                    b.HasIndex("SpecialistId", "CreatedAt");
+
+                    b.ToTable("answers", (string)null);
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -280,6 +319,208 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogEntries");
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AudioText")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("audio_text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LearningDifficulty")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("learning_difficulty");
+
+                    b.Property<string>("Level")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("level");
+
+                    b.Property<string>("PrivateNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("private_note");
+
+                    b.Property<string>("SkillArea")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("skill_area");
+
+                    b.Property<string>("SpecialistId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("specialist_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TemplateId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("template_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemplateId");
+
+                    b.HasIndex("SpecialistId", "Status")
+                        .HasDatabaseName("ix_exercise_specialist_status");
+
+                    b.ToTable("exercise", (string)null);
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.ExerciseTemplate", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("LayoutKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("layout_key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SkillArea")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("skill_area");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("exercise_template", (string)null);
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("body");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ParentId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId", "CreatedAt");
+
+                    b.HasIndex("Status", "Category", "PublishedAt");
+
+                    b.ToTable("questions", (string)null);
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.QuestionLike", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ParentId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("QuestionId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("question_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("QuestionId", "ParentId")
+                        .IsUnique();
+
+                    b.ToTable("question_likes", (string)null);
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
                 {
                     b.HasBaseType("Yassarnalak.Domain.Entities.ApplicationUser");
@@ -308,6 +549,12 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)")
                         .HasColumnName("gender");
+
+                    b.Property<string>("LearningDifficulty")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("learning_difficulty");
 
                     b.Property<string>("Nickname")
                         .HasMaxLength(50)
@@ -537,6 +784,162 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Answer", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Question", "Question")
+                        .WithOne("Answer")
+                        .HasForeignKey("Yassarnalak.Domain.Entities.Answer", "QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Specialist", "Specialist")
+                        .WithMany("Answers")
+                        .HasForeignKey("SpecialistId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+
+                    b.Navigation("Specialist");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Specialist", "Specialist")
+                        .WithMany()
+                        .HasForeignKey("SpecialistId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.ExerciseTemplate", "Template")
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.OwnsMany("Yassarnalak.Domain.Entities.ExerciseQuestion", "Questions", b1 =>
+                        {
+                            b1.Property<Guid>("ExerciseId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("CorrectOptionId");
+
+                            b1.Property<string>("Question")
+                                .IsRequired();
+
+                            b1.HasKey("ExerciseId", "__synthesizedOrdinal");
+
+                            b1.ToTable("exercise");
+
+                            b1
+                                .ToJson("questions")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ExerciseId");
+
+                            b1.OwnsMany("Yassarnalak.Domain.Entities.ExerciseOption", "Options", b2 =>
+                                {
+                                    b2.Property<Guid>("ExerciseQuestionExerciseId");
+
+                                    b2.Property<int>("ExerciseQuestion__synthesizedOrdinal");
+
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAddOrUpdate();
+
+                                    b2.Property<string>("Id");
+
+                                    b2.Property<string>("Text")
+                                        .IsRequired();
+
+                                    b2.HasKey("ExerciseQuestionExerciseId", "ExerciseQuestion__synthesizedOrdinal", "__synthesizedOrdinal");
+
+                                    b2.ToTable("exercise");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("ExerciseQuestionExerciseId", "ExerciseQuestion__synthesizedOrdinal");
+                                });
+
+                            b1.Navigation("Options");
+                        });
+
+                    b.Navigation("Questions");
+
+                    b.Navigation("Specialist");
+
+                    b.Navigation("Template");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.ExerciseTemplate", b =>
+                {
+                    b.OwnsMany("Yassarnalak.Domain.Entities.TemplateField", "Fields", b1 =>
+                        {
+                            b1.Property<string>("ExerciseTemplateId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("HelpText");
+
+                            b1.Property<string>("Label")
+                                .IsRequired();
+
+                            b1.Property<int?>("Max");
+
+                            b1.Property<int?>("Min");
+
+                            b1.Property<bool>("Required");
+
+                            b1.Property<string>("key")
+                                .IsRequired();
+
+                            b1.HasKey("ExerciseTemplateId", "__synthesizedOrdinal");
+
+                            b1.ToTable("exercise_template");
+
+                            b1
+                                .ToJson("fields")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ExerciseTemplateId");
+                        });
+
+                    b.Navigation("Fields");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
+                        .WithMany("Questions")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.QuestionLike", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
+                        .WithMany("QuestionLikes")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Question", "Question")
+                        .WithMany("Likes")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
                 {
                     b.HasOne("Yassarnalak.Domain.Entities.Doctor", "Doctor")
@@ -595,6 +998,13 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
+                {
+                    b.Navigation("Answer");
+
+                    b.Navigation("Likes");
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
                 {
                     b.Navigation("Children");
@@ -603,10 +1013,16 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
                 {
                     b.Navigation("Children");
+
+                    b.Navigation("QuestionLikes");
+
+                    b.Navigation("Questions");
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
                 {
+                    b.Navigation("Answers");
+
                     b.Navigation("Children");
                 });
 #pragma warning restore 612, 618

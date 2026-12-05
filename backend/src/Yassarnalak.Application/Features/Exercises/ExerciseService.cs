@@ -117,4 +117,27 @@ public class ExerciseService : IExerciseService
             TotalCount = totalCount
         };
     }
+
+    // #40
+    public async Task<ExerciseDto> GetByIdAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        return exercise.ToDto();
+    }
+
+    // Ownership filter shared by every single-exercise endpoint (#40 to #43).
+    // "Not mine" and "does not exist" are indistinguishable on purpose.
+    private IQueryable<Exercise> Owned(string specialistId, Guid id) =>
+        _db.Exercises.Where(e => e.Id == id && e.SpecialistId == specialistId);
+
+    // One message for "missing" and "not yours". Two messages would leak which ids exist.
+    private static NotFoundException ExerciseNotFound() =>
+        new("Exercise not found.");
 }

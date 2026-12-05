@@ -42,10 +42,10 @@ public class ExercisesController : ControllerBase
         {
             var exercise = await _exerciseService.CreateDraftAsync(specialistId, dto, ct);
 
-            // 201 must carry a Location header. When GET /api/exercises/{id} (#40)
-            // exists, switch to CreatedAtAction(nameof(GetById), new { id = exercise.Id }, ...).
-            return Created(
-                $"/api/exercises/{exercise.Id}",
+            // 201 must carry a Location header that points at GET /api/exercises/{id} (#40).
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = exercise.Id },
                 ApiResponse<ExerciseDto>.Ok(exercise));
         }
         catch (DomainValidationException ex)
@@ -80,5 +80,26 @@ public class ExercisesController : ControllerBase
         var result = await _exerciseService.ListMineAsync(specialistId, query, ct);
 
         return Ok(ApiResponse<PagedResult<ExerciseListItemDto>>.Ok(result));
+    }
+
+    // #40
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    {
+        var specialistId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrEmpty(specialistId))
+        {
+            return Unauthorized(new
+            {
+                success = false,
+                data = (object?)null,
+                message = "Invalid user identifier in token."
+            });
+        }
+
+        var exercise = await _exerciseService.GetByIdAsync(specialistId, id, ct);
+
+        return Ok(ApiResponse<ExerciseDto>.Ok(exercise));
     }
 }

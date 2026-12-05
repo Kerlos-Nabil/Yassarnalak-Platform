@@ -13,4 +13,13 @@ public class PagedResult<T>
     public int TotalPages => PageSize <= 0
         ? 0
         : (int)Math.Ceiling(TotalCount / (double)PageSize);
+
+    public static PagedResult<T> Create(IReadOnlyList<T> items, int page, int pageSize, int totalCount) =>
+        new()
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
 }

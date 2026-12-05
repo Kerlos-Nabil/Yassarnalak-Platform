@@ -19,6 +19,12 @@ public interface IApplicationDbContext
 
     DbSet<Exercise> Exercises { get; }
 
+    DbSet<Question> Questions { get; }
+
+    DbSet<Answer> Answers { get; }
+
+    DbSet<QuestionLike> QuestionLikes { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

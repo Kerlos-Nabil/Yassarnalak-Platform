@@ -7,4 +7,8 @@ public class Parent : ApplicationUser
     public string? RelationType { get; set; }
 
     public ICollection<Child> Children { get; set; } = new List<Child>();
+
+    public ICollection<Question> Questions { get; set; } = new List<Question>();
+
+    public ICollection<QuestionLike> QuestionLikes { get; set; } = new List<QuestionLike>();
 }

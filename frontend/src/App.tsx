@@ -12,6 +12,9 @@ import { DoctorHome } from './pages/DoctorHome';
 import { DiagnosisForm } from './pages/DiagnosisForm';
 import { Communities } from './pages/Communities';
 import { CommunityPage } from './pages/CommunityPage';
+import { AskQuestionPage } from './pages/AskQuestionPage';
+import { MyQuestionsPage } from './pages/MyQuestionsPage';
+import { SpecialistQuestionsPage } from './pages/SpecialistQuestionsPage';
 import { ParentProfile } from './pages/ParentProfile';
 import { PendingReview } from './pages/PendingReview';
 import { AuthProvider } from './auth/AuthContext';
@@ -42,8 +45,11 @@ export function App() {
           <Route path="/doctor" element={<RequireAuth roles={['doctor']} approvedOnly><DoctorHome /></RequireAuth>} />
           <Route path="/doctor/case/:bookingId" element={<RequireAuth roles={['doctor']} approvedOnly><DiagnosisForm /></RequireAuth>} />
           <Route path="/community" element={<RequireAuth roles={['parent', 'doctor', 'specialist']} approvedOnly><Communities /></RequireAuth>} />
-          <Route path="/community/:key" element={<RequireAuth roles={['parent', 'doctor', 'specialist']} approvedOnly><CommunityPage /></RequireAuth>} />
+          <Route path="/community/ask" element={<RequireAuth roles={['parent']}><AskQuestionPage /></RequireAuth>} />
+          <Route path="/community/my-questions" element={<RequireAuth roles={['parent']}><MyQuestionsPage /></RequireAuth>} />
+          <Route path="/community/:key" element={<RequireAuth roles={['parent', 'specialist']} approvedOnly><CommunityPage /></RequireAuth>} />
           <Route path="/dashboard" element={<RequireAuth roles={['specialist']} approvedOnly><SpecialistDashboard /></RequireAuth>} />
+          <Route path="/specialist/questions" element={<RequireAuth roles={['specialist']} approvedOnly><SpecialistQuestionsPage /></RequireAuth>} />
           <Route path="/studio" element={<RequireAuth roles={['doctor', 'specialist']} approvedOnly><ExerciseStudio /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

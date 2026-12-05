@@ -16,6 +16,13 @@ public interface IApplicationDbContext
     DbSet<Child> Children { get; }
 
     DbSet<ExerciseTemplate> ExerciseTemplates { get; }
+
+    DbSet<Question> Questions { get; }
+
+    DbSet<Answer> Answers { get; }
+
+    DbSet<QuestionLike> QuestionLikes { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

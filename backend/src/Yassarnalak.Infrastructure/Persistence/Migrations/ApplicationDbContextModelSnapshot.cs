@@ -155,6 +155,45 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Answer", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("nvarchar(3000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("QuestionId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("question_id");
+
+                    b.Property<string>("SpecialistId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("specialist_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId")
+                        .IsUnique();
+
+                    b.HasIndex("SpecialistId", "CreatedAt");
+
+                    b.ToTable("answers", (string)null);
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -314,6 +353,99 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("exercise_template", (string)null);
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("body");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ParentId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId", "CreatedAt");
+
+                    b.HasIndex("Status", "Category", "PublishedAt");
+
+                    b.ToTable("questions", (string)null);
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.QuestionLike", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ParentId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("QuestionId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("question_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("QuestionId", "ParentId")
+                        .IsUnique();
+
+                    b.ToTable("question_likes", (string)null);
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
@@ -579,6 +711,25 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Answer", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Question", "Question")
+                        .WithOne("Answer")
+                        .HasForeignKey("Yassarnalak.Domain.Entities.Answer", "QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Specialist", "Specialist")
+                        .WithMany("Answers")
+                        .HasForeignKey("SpecialistId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+
+                    b.Navigation("Specialist");
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.ExerciseTemplate", b =>
                 {
                     b.OwnsMany("Yassarnalak.Domain.Entities.TemplateField", "Fields", b1 =>
@@ -615,6 +766,36 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Fields");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
+                        .WithMany("Questions")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.QuestionLike", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
+                        .WithMany("QuestionLikes")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Question", "Question")
+                        .WithMany("Likes")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("Question");
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
@@ -675,6 +856,13 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
+                {
+                    b.Navigation("Answer");
+
+                    b.Navigation("Likes");
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
                 {
                     b.Navigation("Children");
@@ -683,10 +871,16 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
                 {
                     b.Navigation("Children");
+
+                    b.Navigation("QuestionLikes");
+
+                    b.Navigation("Questions");
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
                 {
+                    b.Navigation("Answers");
+
                     b.Navigation("Children");
                 });
 #pragma warning restore 612, 618

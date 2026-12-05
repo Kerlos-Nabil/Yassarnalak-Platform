@@ -47,11 +47,6 @@ public class ChildConfiguration : IEntityTypeConfiguration<Child>
             .HasMaxLength(20)
             .IsRequired();
 
-        builder.Property(c => c.IsActive)
-            .HasColumnName("is_active")
-            .HasDefaultValue(true)
-            .IsRequired();
-
         builder.Property(c => c.BirthCertificateUrl)
             .HasColumnName("birth_certificate_url")
             .HasMaxLength(500);

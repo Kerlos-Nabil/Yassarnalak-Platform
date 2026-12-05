@@ -1,0 +1,84 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Yassarnalak.Application.Common.Models;
+using Yassarnalak.Application.Features.Exercises;
+using Yassarnalak.Application.Features.Exercises.DTOs;
+using Yassarnalak.Domain.Exceptions;
+
+namespace Yassarnalak.API.Controllers;
+
+[ApiController]
+[Route("api/exercises")]
+[Authorize(Roles = "Specialist")]
+public class ExercisesController : ControllerBase
+{
+    private readonly IExerciseService _exerciseService;
+
+    public ExercisesController(IExerciseService exerciseService)
+    {
+        _exerciseService = exerciseService;
+    }
+
+    // #38
+    [HttpPost]
+    public async Task<IActionResult> CreateDraft(
+        [FromBody] CreateExerciseDto dto,
+        CancellationToken ct)
+    {
+        var specialistId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrEmpty(specialistId))
+        {
+            return Unauthorized(new
+            {
+                success = false,
+                data = (object?)null,
+                message = "Invalid user identifier in token."
+            });
+        }
+
+        try
+        {
+            var exercise = await _exerciseService.CreateDraftAsync(specialistId, dto, ct);
+
+            // 201 must carry a Location header. When GET /api/exercises/{id} (#40)
+            // exists, switch to CreatedAtAction(nameof(GetById), new { id = exercise.Id }, ...).
+            return Created(
+                $"/api/exercises/{exercise.Id}",
+                ApiResponse<ExerciseDto>.Ok(exercise));
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(new
+            {
+                success = false,
+                data = (object?)null,
+                message = ex.Message
+            });
+        }
+    }
+
+    // #39
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] ExerciseListQuery query,
+        CancellationToken ct)
+    {
+        var specialistId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrEmpty(specialistId))
+        {
+            return Unauthorized(new
+            {
+                success = false,
+                data = (object?)null,
+                message = "Invalid user identifier in token."
+            });
+        }
+
+        var result = await _exerciseService.ListMineAsync(specialistId, query, ct);
+
+        return Ok(ApiResponse<PagedResult<ExerciseListItemDto>>.Ok(result));
+    }
+}

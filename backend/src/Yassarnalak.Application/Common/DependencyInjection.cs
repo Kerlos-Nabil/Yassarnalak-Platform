@@ -18,6 +18,7 @@ public static class DependencyInjection
 
         services.AddScoped<IExerciseTemplateService, ExerciseTemplateService>();
         services.AddScoped<ICommunityQuestionService, CommunityQuestionService>();
+        services.AddScoped<IExerciseService, ExerciseService>();
 
         return services;
     }

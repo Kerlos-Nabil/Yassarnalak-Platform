@@ -1,0 +1,120 @@
+using Microsoft.EntityFrameworkCore;
+using Yassarnalak.Application.Common.Models;
+using Yassarnalak.Application.Features.Exercises.DTOs;
+using Yassarnalak.Application.Interfaces;
+using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Enums;
+using Yassarnalak.Domain.Exceptions;
+
+namespace Yassarnalak.Application.Features.Exercises;
+
+public class ExerciseService : IExerciseService
+{
+    private const int DefaultPageSize = 12;
+    private const int MaxPageSize = 50;
+
+    private readonly IApplicationDbContext _db;
+
+    public ExerciseService(IApplicationDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<ExerciseDto> CreateDraftAsync(
+        string specialistId,
+        CreateExerciseDto dto,
+        CancellationToken ct = default)
+    {
+        // A bad reference inside the body is a client mistake -> 400, not 404.
+        var template = await _db.ExerciseTemplates
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == dto.TemplateId, ct)
+            ?? throw new DomainValidationException(
+                $"Template '{dto.TemplateId}' does not exist.");
+
+        var exercise = Exercise.CreateDraft(
+            specialistId,
+            template.Id,
+            dto.Title,
+            dto.LearningDifficulty,
+            dto.SkillArea ?? template.SkillArea,
+            dto.Level,
+            dto.Questions?.Select(q => q.ToEntity()),
+            dto.AudioText,
+            dto.PrivateNote);
+
+        _db.Exercises.Add(exercise);
+        await _db.SaveChangesAsync(ct);
+
+        return exercise.ToDto();
+    }
+
+    public async Task<PagedResult<ExerciseListItemDto>> ListMineAsync(
+        string specialistId,
+        ExerciseListQuery query,
+        CancellationToken ct = default)
+    {
+        // 1. Clamp paging before building the query.
+        var page = Math.Max(query.Page, 1);
+        var pageSize = query.PageSize <= 0
+            ? DefaultPageSize
+            : Math.Min(query.PageSize, MaxPageSize);
+
+        // 2. Ownership is the security boundary: only my rows, always.
+        var exercises = _db.Exercises
+            .AsNoTracking()
+            .Where(e => e.SpecialistId == specialistId);
+
+        // 3. Archived exercises are hidden unless explicitly requested.
+        exercises = query.Status.HasValue
+            ? exercises.Where(e => e.Status == query.Status.Value)
+            : exercises.Where(e => e.Status != ExerciseStatus.Archived);
+
+        // 4. Optional filters. Each one is only added when the caller sent it.
+        if (!string.IsNullOrWhiteSpace(query.SkillArea))
+        {
+            var skillArea = query.SkillArea.Trim();
+            exercises = exercises.Where(e => e.SkillArea == skillArea);
+        }
+
+        if (query.Level.HasValue)
+        {
+            exercises = exercises.Where(e => e.Level == query.Level.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            exercises = exercises.Where(e => e.Title.Contains(term));
+        }
+
+        // 5. Count the whole filtered set before paging.
+        var totalCount = await exercises.CountAsync(ct);
+
+        // 6. Order before Skip/Take. Id is the stable tie-breaker.
+        var items = await exercises
+            .OrderByDescending(e => e.UpdatedAt)
+            .ThenByDescending(e => e.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(e => new ExerciseListItemDto
+            {
+                Id = e.Id,
+                Title = e.Title,
+                TemplateId = e.TemplateId,
+                SkillArea = e.SkillArea,
+                Level = e.Level,
+                Status = e.Status,
+                UpdatedAt = e.UpdatedAt
+            })
+            .ToListAsync(ct);
+
+        return new PagedResult<ExerciseListItemDto>
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
+    }
+}

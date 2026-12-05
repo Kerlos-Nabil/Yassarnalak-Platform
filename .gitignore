@@ -11,11 +11,8 @@
 .env.*
 !.env.example
 *.local
-appsettings.Development.json
-appsettings.Local.json
-appsettings.*.Local.json
-appsettings.*.local.json
-!appsettings.json
+appsettings.json
+appsettings.*.json
 !appsettings.example.json
 secrets.json
 

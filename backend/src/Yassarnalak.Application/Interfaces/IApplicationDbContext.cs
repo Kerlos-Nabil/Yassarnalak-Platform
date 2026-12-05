@@ -18,6 +18,11 @@ public interface IApplicationDbContext
 
     DbSet<IdentityUserRole<string>> UserRoles { get; }
     DbSet<IdentityRole> Roles { get; }
+
+    DbSet<AuditLogEntry> AuditLogEntries { get; }
+   
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+
 }
 

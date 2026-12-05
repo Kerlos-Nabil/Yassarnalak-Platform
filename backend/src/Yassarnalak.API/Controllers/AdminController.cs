@@ -146,4 +146,44 @@ public class AdminController : ControllerBase
     }
 
 
+
+    [HttpGet("analytics/overview")]
+    public async Task<IActionResult> GetAnalyticsOverview(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _adminService.GetAnalyticsOverviewAsync(cancellationToken);
+            return Ok(ApiResponse<AdminAnalyticsOverviewDto>.SuccessResponse(result));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+    }
+
+
+
+
+    [HttpGet("analytics/timeseries")]
+    public async Task<IActionResult> GetAnalyticsTimeseries(
+    [FromQuery] string metric,
+    [FromQuery] DateTimeOffset? from = null,
+    [FromQuery] DateTimeOffset? to = null,
+    CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _adminService.GetAnalyticsTimeseriesAsync(metric, from, to, cancellationToken);
+            return Ok(ApiResponse<AdminAnalyticsTimeseriesDto>.SuccessResponse(result));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+    }
+
 }

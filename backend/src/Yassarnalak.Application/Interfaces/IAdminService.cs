@@ -45,5 +45,25 @@ namespace Yassarnalak.Application.Interfaces
             string targetUserId,
             CancellationToken cancellationToken = default);
 
+
+        Task<PagedResult<AuditLogDto>> GetAuditLogsAsync(
+    string? adminId = null,
+    string? action = null,
+    DateTimeOffset? from = null,
+    DateTimeOffset? to = null,
+    int page = 1,
+    int pageSize = 12,
+    CancellationToken cancellationToken = default);
+
+
+
+        Task<AdminAnalyticsOverviewDto> GetAnalyticsOverviewAsync(CancellationToken cancellationToken = default);
+
+        Task<AdminAnalyticsTimeseriesDto> GetAnalyticsTimeseriesAsync(
+    string metric,
+    DateTimeOffset? from = null,
+    DateTimeOffset? to = null,
+    CancellationToken cancellationToken = default);
+
     }
 }

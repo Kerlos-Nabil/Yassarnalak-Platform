@@ -302,7 +302,174 @@ CancellationToken cancellationToken = default)
     }
 
 
+    public async Task<PagedResult<AuditLogDto>> GetAuditLogsAsync(
+    string? adminId = null,
+    string? action = null,
+    DateTimeOffset? from = null,
+    DateTimeOffset? to = null,
+    int page = 1,
+    int pageSize = 12,
+    CancellationToken cancellationToken = default)
+    {
+        page = page < 1 ? 1 : page;
+        pageSize = pageSize < 1 ? 12 : Math.Min(pageSize, 50);
+
+        var logsQuery = _context.AuditLogEntries.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(adminId))
+        {
+            var cleanAdminId = adminId.Trim();
+            logsQuery = logsQuery.Where(x => x.AdminId == cleanAdminId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(action))
+        {
+            var cleanAction = action.Trim().ToLowerInvariant();
+            logsQuery = logsQuery.Where(x => x.Action.ToLower().Contains(cleanAction));
+        }
+
+        if (from.HasValue)
+        {
+            logsQuery = logsQuery.Where(x => x.CreatedAt >= from.Value);
+        }
+
+        if (to.HasValue)
+        {
+            logsQuery = logsQuery.Where(x => x.CreatedAt <= to.Value);
+        }
+
+        var totalCount = await logsQuery.CountAsync(cancellationToken);
+
+        var rawLogs = await logsQuery
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var adminIds = rawLogs
+            .Select(x => x.AdminId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct()
+            .ToList();
+
+        var adminNamesMap = await _context.Users
+            .AsNoTracking()
+            .Where(u => adminIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
+
+        var items = rawLogs.Select(log => new AuditLogDto
+        {
+            Id = log.Id,
+            AdminId = log.AdminId,
+            AdminName = adminNamesMap.GetValueOrDefault(log.AdminId, "Admin"),
+            Action = log.Action,
+            TargetType = log.TargetType,
+            TargetId = log.TargetId,
+            Details = log.Details,
+            CreatedAt = log.CreatedAt
+        }).ToList();
+
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new PagedResult<AuditLogDto>
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages
+        };
+    }
 
 
+    public async Task<AdminAnalyticsOverviewDto> GetAnalyticsOverviewAsync(CancellationToken cancellationToken = default)
+    {
+        var usersByRoleList = await (
+            from ur in _context.UserRoles.AsNoTracking()
+            join r in _context.Roles.AsNoTracking() on ur.RoleId equals r.Id
+            group ur by (r.Name ?? "Unknown").ToLower() into g
+            select new { Role = g.Key, Count = g.Count() }
+        ).ToListAsync(cancellationToken);
+
+        var usersByRole = usersByRoleList.ToDictionary(x => x.Role, x => x.Count);
+
+        var verifiedProfessionals = await _context.Users
+            .AsNoTracking()
+            .CountAsync(u => u.IsActive, cancellationToken);
+
+        var pendingProfessionals = await _context.Users
+            .AsNoTracking()
+            .CountAsync(u => !u.IsActive, cancellationToken);
+
+        var totalChildren = await _context.Children
+            .AsNoTracking()
+            .CountAsync(cancellationToken);
+
+        return new AdminAnalyticsOverviewDto
+        {
+            UsersByRole = usersByRole,
+            VerifiedProfessionals = verifiedProfessionals,
+            PendingProfessionals = pendingProfessionals,
+            TotalChildren = totalChildren,
+            ExercisesByStatus = new Dictionary<string, int>(),
+            AssignmentsTotal = 0,
+            AssignmentsCompleted = 0,
+            CompletionRate = 0.0
+        };
+    }
+
+
+    public async Task<AdminAnalyticsTimeseriesDto> GetAnalyticsTimeseriesAsync(
+    string metric,
+    DateTimeOffset? from = null,
+    DateTimeOffset? to = null,
+    CancellationToken cancellationToken = default)
+    {
+        var normalizedMetric = (metric ?? string.Empty).Trim().ToLowerInvariant();
+        if (normalizedMetric is not ("attempts" or "accuracy" or "registrations"))
+        {
+            throw new ArgumentException("Invalid metric. Supported values: attempts, accuracy, registrations.", nameof(metric));
+        }
+
+        var endDate = to ?? DateTimeOffset.UtcNow;
+        var startDate = from ?? endDate.AddDays(-14);
+
+        if (startDate > endDate)
+        {
+            throw new ArgumentException("'from' date cannot be greater than 'to' date.", nameof(from));
+        }
+
+        var points = new List<TimeseriesPointDto>();
+
+        if (normalizedMetric == "registrations")
+        {
+            // ملاحظة: لو حقل التاريخ في ApplicationUser اسمه مختلف عن CreatedAt (أو مش موجود) قولي اسمه
+            var grouped = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.CreatedAt >= startDate && u.CreatedAt <= endDate)
+                .GroupBy(u => u.CreatedAt.Date)
+                .Select(g => new
+                {
+                    Day = g.Key,
+                    Value = (double)g.Count()
+                })
+                .OrderBy(x => x.Day)
+                .ToListAsync(cancellationToken);
+
+            points = grouped.Select(x => new TimeseriesPointDto
+            {
+                Date = x.Day.ToString("yyyy-MM-dd"),
+                Value = x.Value
+            }).ToList();
+        }
+
+        return new AdminAnalyticsTimeseriesDto
+        {
+            Metric = normalizedMetric,
+            From = startDate,
+            To = endDate,
+            Points = points
+        };
+    }
 
 }

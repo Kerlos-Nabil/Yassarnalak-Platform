@@ -38,7 +38,8 @@ public static class DependencyInjection
             options.Password.RequireUppercase = false;
         })
         .AddRoles<IdentityRole>()
-        .AddEntityFrameworkStores<ApplicationDbContext>();
+        .AddEntityFrameworkStores<ApplicationDbContext>()
+        .AddDefaultTokenProviders();
 
         services.AddScoped<IDoctorRepository, DoctorRepository>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();

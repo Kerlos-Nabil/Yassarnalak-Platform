@@ -11,13 +11,12 @@
 .env.*
 !.env.example
 *.local
-appsettings.Development.json
-appsettings.Local.json
-appsettings.*.Local.json
-appsettings.*.local.json
-!appsettings.json
+appsettings.json
+appsettings.*.json
 !appsettings.example.json
 secrets.json
+http-client.private.env.json
+*.private.env.json
 
 # Certificates, Keys & Private Credentials
 *.pfx
@@ -175,4 +174,15 @@ $RECYCLE.BIN/
 # Linux
 *~
 .directory
+
+# ------------------------------------------------------------------------------
+# 6. Documentation & Scripts
+# ------------------------------------------------------------------------------
+# Ignore all Markdown files except README and the API specification
+
+!README.md
+!Yassarnalak_API_Specification.md
+
+# Ignore Python scripts
+*.py
 

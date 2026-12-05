@@ -28,8 +28,4 @@ public class Child : ApplicationUser
     public Specialist? Specialist { get; set; }
 
     public LearningDifficulty LearningDifficulty { get; set; } = LearningDifficulty.Unknown;
-
-    public bool IsActive { get; set; } = true;
-
-
 }

@@ -16,6 +16,8 @@ public class UserProfileDto
 
     public string Status { get; set; } = null!;
 
+    public string? VerificationStatus { get; set; }
+
     public string Role { get; set; } = null!;
 
     public DateTimeOffset CreatedAt { get; set; }

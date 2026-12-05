@@ -60,6 +60,13 @@ public class AuthService : IAuthService
 
         var roles = await _userManager.GetRolesAsync(user);
 
+        string? verificationStatus = user switch
+        {
+            Doctor doctor => doctor.VerificationStatus.ToString().ToLowerInvariant(),
+            Specialist specialist => specialist.VerificationStatus.ToString().ToLowerInvariant(),
+            _ => null
+        };
+
         return new UserProfileDto
         {
             UserId = user.Id,
@@ -69,6 +76,7 @@ public class AuthService : IAuthService
             Governorate = user.Governorate,
             Area = user.Area,
             Status = user.Status.ToString().ToLower(),
+            VerificationStatus = verificationStatus,
             Role = roles.FirstOrDefault() ?? "User",
             CreatedAt = user.CreatedAt
         };

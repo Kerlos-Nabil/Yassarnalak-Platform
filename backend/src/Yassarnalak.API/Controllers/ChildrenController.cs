@@ -1,12 +1,13 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Yassarnalak.API.Controllers;
 
 [ApiController]
 [Route("api/children")]
-// TODO (T1.1): add [Authorize(Policy = "ParentOnly")] once auth is merged.
+[Authorize(Roles = "Parent")]
 public class ChildrenController : ControllerBase
 {
     private readonly IChildService _childService;

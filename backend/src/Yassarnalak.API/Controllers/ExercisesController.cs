@@ -46,6 +46,10 @@ public class ExercisesController : ControllerBase
             return CreatedAtAction(
                 nameof(GetById),
                 new { id = exercise.Id },
+            // 201 must carry a Location header that points at GET /api/exercises/{id} (#40).
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = exercise.Id },
                 ApiResponse<ExerciseDto>.Ok(exercise));
         }
         catch (DomainValidationException ex)

@@ -24,4 +24,5 @@ public class Specialist : ApplicationUser
 
     public DateTimeOffset? ReviewedAt { get; set; }
 
+    public ICollection<Answer> Answers { get; set; } = new List<Answer>();
 }

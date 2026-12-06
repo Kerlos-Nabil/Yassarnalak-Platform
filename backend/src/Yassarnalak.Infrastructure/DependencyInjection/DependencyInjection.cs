@@ -43,7 +43,8 @@ public static class DependencyInjection
 
         services.AddScoped<IDoctorRepository, DoctorRepository>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
-        services.AddScoped<ICurrentUserService, FakeCurrentUserService>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
 
         var jwtSecret = configuration["Jwt:SecretKey"];
         if (!string.IsNullOrWhiteSpace(jwtSecret))

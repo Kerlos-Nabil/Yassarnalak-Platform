@@ -24,7 +24,7 @@ export const sidebarItems: SidebarItem[] = [
 { label: 'استوديو التمارين', icon: PencilRulerIcon, to: '/studio' },
 { label: 'مكتبة التمارين', icon: LibraryIcon, href: '#' },
 { label: 'التقييمات', icon: ClipboardCheckIcon, href: '#' },
-{ label: 'الأسئلة', icon: CircleHelpIcon, href: '#', badge: 3 }];
+{ label: 'الأسئلة', icon: CircleHelpIcon, to: '/specialist/questions' }];
 
 
 export const statCards: StatCard[] = [

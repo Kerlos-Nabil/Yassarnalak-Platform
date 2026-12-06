@@ -19,6 +19,8 @@ public interface IApplicationDbContext
 
     DbSet<Exercise> Exercises { get; }
 
+    DbSet<Assignment> Assignments { get; }
+
     DbSet<Question> Questions { get; }
 
     DbSet<Answer> Answers { get; }

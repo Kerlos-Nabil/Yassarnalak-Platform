@@ -5,12 +5,20 @@ using Yassarnalak.Application.Common;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Infrastructure.DependencyInjection;
 using Yassarnalak.Infrastructure.Persistence.Seed;
+using Yassarnalak.Infrastructure.Services.Development;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
+
+// Development-only stand-ins for services other members still have to deliver.
+// Real implementations registered anywhere take priority (TryAdd).
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddDevelopmentFakes();
+}
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:5173", "http://127.0.0.1:5173"];

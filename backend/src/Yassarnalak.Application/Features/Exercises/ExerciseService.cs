@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.Features.Exercises.DTOs;
 using Yassarnalak.Application.Interfaces;
@@ -12,12 +13,20 @@ public class ExerciseService : IExerciseService
 {
     private const int DefaultPageSize = 12;
     private const int MaxPageSize = 50;
+    private const string AudioFolder = "exercise-audio";
 
     private readonly IApplicationDbContext _db;
+    private readonly IFileStorageService _storage;
+    private readonly ILogger<ExerciseService> _logger;
 
-    public ExerciseService(IApplicationDbContext db)
+    public ExerciseService(
+        IApplicationDbContext db,
+        IFileStorageService storage,
+        ILogger<ExerciseService> logger)
     {
         _db = db;
+        _storage = storage;
+        _logger = logger;
     }
 
     public async Task<ExerciseDto> CreateDraftAsync(
@@ -116,5 +125,235 @@ public class ExerciseService : IExerciseService
             PageSize = pageSize,
             TotalCount = totalCount
         };
+    }
+
+    // #40
+    public async Task<ExerciseDto> GetByIdAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        return exercise.ToDto();
+    }
+
+    // #41
+    public async Task<ExerciseDto> UpdateAsync(
+        string specialistId,
+        Guid id,
+        UpdateExerciseDto dto,
+        CancellationToken ct = default)
+    {
+        // Tracked (no AsNoTracking): we change it and call SaveChanges.
+        var exercise = await Owned(specialistId, id).FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        if (!string.Equals(dto.TemplateId, exercise.TemplateId, StringComparison.Ordinal))
+        {
+            throw new DomainValidationException(
+                "The template of an existing exercise cannot be changed. Create a new exercise instead.");
+        }
+
+        var template = await _db.ExerciseTemplates
+            .AsNoTracking()
+            .FirstAsync(t => t.Id == exercise.TemplateId, ct);
+
+        exercise.UpdateContent(
+            dto.Title,
+            dto.LearningDifficulty,
+            dto.SkillArea ?? template.SkillArea,
+            dto.Level,
+            dto.Questions?.Select(q => q.ToEntity()),
+            dto.AudioText,
+            dto.PrivateNote,
+            template);
+
+        await _db.SaveChangesAsync(ct);
+
+        return exercise.ToDto();
+    }
+
+    // #42
+    public async Task<ExercisePreviewDto> GetPreviewAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id)
+            .AsNoTracking()
+            .Include(e => e.Template) // we need the template's layout key
+            .FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        return exercise.ToPreviewDto();
+    }
+
+    // #43
+    public async Task<ExerciseDto> PublishAsync(
+        string specialistId,
+        Guid id,
+        PublishExerciseDto dto,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id).FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        // Publishing twice is a no-op (spec #43): nothing to validate, no second audio file.
+        if (exercise.Status == ExerciseStatus.Published)
+        {
+            return exercise.ToDto();
+        }
+
+        var template = await _db.ExerciseTemplates
+            .AsNoTracking()
+            .FirstAsync(t => t.Id == exercise.TemplateId, ct);
+
+        // Step 1: strict checks (throws field-level errors, changes nothing).
+        exercise.EnsureCanPublish(template);
+
+        // Step 2: audio. If this throws, the exercise stays a draft because step 3 never runs.
+        await ResolveAudioAsync(dto.AudioSource!.Value, exercise, ct);
+
+        // Step 3: only now change the status.
+        exercise.MarkPublished();
+        await _db.SaveChangesAsync(ct);
+
+        return exercise.ToDto();
+    }
+
+    // #44
+    public async Task<AudioUploadResultDto> UploadAudioAsync(
+        string specialistId,
+        Guid id,
+        AudioUploadDto upload,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id).FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        // Reject archived exercises BEFORE writing anything to storage.
+        exercise.EnsureEditable();
+
+        // The request size is capped by the controller (6 MB), so buffering is safe.
+        // Validating the real bytes is more reliable than trusting a declared length.
+        using var buffer = new MemoryStream();
+        await upload.Content.CopyToAsync(buffer, ct);
+
+        AudioFileValidator.EnsureValid(upload.FileName, upload.ContentType, buffer);
+        buffer.Position = 0;
+
+        var newFileId = await _storage.SaveAsync(
+            buffer,
+            Path.GetFileName(upload.FileName),
+            upload.ContentType!,
+            AudioFolder,
+            ct);
+
+        var replacedFileId = exercise.AudioFileId;
+        exercise.SetAudioFile(newFileId);
+
+        await SaveAndDeleteReplacedFileAsync(newFileId, replacedFileId, ct);
+
+        return new AudioUploadResultDto { AudioFileId = newFileId };
+    }
+
+    // #45
+    public async Task<ExerciseDto> DuplicateAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        // AsNoTracking: we only read the source. The copy is a brand-new entity.
+        var source = await Owned(specialistId, id)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        var copy = source.DuplicateAsDraft();
+
+        _db.Exercises.Add(copy);
+        await _db.SaveChangesAsync(ct);
+
+        return copy.ToDto();
+    }
+
+    // #46
+    public async Task<ExerciseDto> ArchiveAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id).FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        exercise.Archive();
+        await _db.SaveChangesAsync(ct);
+
+        return exercise.ToDto();
+    }
+
+    // Ownership filter shared by every single-exercise endpoint (#40 to #46).
+    // "Not mine" and "does not exist" are indistinguishable on purpose.
+    private IQueryable<Exercise> Owned(string specialistId, Guid id) =>
+        _db.Exercises.Where(e => e.Id == id && e.SpecialistId == specialistId);
+
+    // One message for "missing" and "not yours". Two messages would leak which ids exist.
+    private static NotFoundException ExerciseNotFound() =>
+        new("Exercise not found.");
+
+    // Files and the database cannot share a transaction. Order: save the database, then
+    // delete the replaced file. If the save fails, delete the newly written file instead
+    // so it never becomes an orphan.
+    private async Task SaveAndDeleteReplacedFileAsync(
+        string newFileId,
+        string? replacedFileId,
+        CancellationToken ct)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            await TryDeleteFileAsync(newFileId);
+            throw;
+        }
+
+        if (replacedFileId is not null && replacedFileId != newFileId)
+        {
+            await TryDeleteFileAsync(replacedFileId);
+        }
+    }
+
+    private async Task TryDeleteFileAsync(string fileId)
+    {
+        try
+        {
+            await _storage.DeleteAsync(fileId, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not delete audio file {FileId}.", fileId);
+        }
+    }
+
+    // STAGE A: only "none" works. Stage B (README T5.2 merged) adds generate and upload here.
+    private static Task ResolveAudioAsync(
+        AudioSource source,
+        Exercise exercise,
+        CancellationToken ct)
+    {
+        if (source == AudioSource.None)
+        {
+            return Task.CompletedTask;
+        }
+
+        throw new DomainValidationException(
+            $"audioSource '{source.ToString().ToLowerInvariant()}' is not available yet. " +
+            "Publish with 'none' until file storage and text-to-speech are merged.");
     }
 }

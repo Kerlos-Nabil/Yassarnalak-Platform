@@ -289,6 +289,55 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.UseTptMappingStrategy();
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Assignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<string>("AssignedBy")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<string>("ChildId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("child_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("completed_at");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("exercise_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedBy");
+
+                    b.HasIndex("ExerciseId")
+                        .HasDatabaseName("ix_assignment_exercise");
+
+                    b.HasIndex("ChildId", "Status")
+                        .HasDatabaseName("ix_assignment_child_status");
+
+                    b.ToTable("assignment", (string)null);
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.AuditLogEntry", b =>
                 {
                     b.Property<string>("Id")
@@ -406,6 +455,11 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<string>("AudioFileId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("audio_file_id");
+
                     b.Property<string>("AudioText")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
@@ -464,6 +518,9 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AudioFileId")
+                        .HasDatabaseName("ix_exercise_audio_file_id");
 
                     b.HasIndex("TemplateId");
 
@@ -889,6 +946,16 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("Yassarnalak.Domain.Entities.Child", "Child")
                         .WithMany("Bookings")
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Assignment", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Specialist", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedBy")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Child", null)
+                        .WithMany()
                         .HasForeignKey("ChildId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
@@ -910,6 +977,13 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.Navigation("Doctor");
 
                     b.Navigation("Parent");
+                    b.HasOne("Yassarnalak.Domain.Entities.Exercise", "Exercise")
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>

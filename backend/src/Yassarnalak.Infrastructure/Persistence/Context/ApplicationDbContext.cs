@@ -24,6 +24,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     public DbSet<Exercise> Exercises { get; set; } = null!;
 
+    public DbSet<Assignment> Assignments { get; set; } = null!;
+
     public DbSet<Question> Questions { get; set; } = null!;
 
     public DbSet<Answer> Answers { get; set; } = null!;

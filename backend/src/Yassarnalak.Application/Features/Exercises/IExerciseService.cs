@@ -43,4 +43,10 @@ public interface IExerciseService
         Guid id,
         AudioUploadDto upload,
         CancellationToken ct = default);
+
+    // #45
+    Task<ExerciseDto> DuplicateAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default);
 }

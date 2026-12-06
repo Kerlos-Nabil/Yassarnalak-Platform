@@ -261,7 +261,27 @@ public class ExerciseService : IExerciseService
         return new AudioUploadResultDto { AudioFileId = newFileId };
     }
 
-    // Ownership filter shared by every single-exercise endpoint (#40 to #44).
+    // #45
+    public async Task<ExerciseDto> DuplicateAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        // AsNoTracking: we only read the source. The copy is a brand-new entity.
+        var source = await Owned(specialistId, id)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        var copy = source.DuplicateAsDraft();
+
+        _db.Exercises.Add(copy);
+        await _db.SaveChangesAsync(ct);
+
+        return copy.ToDto();
+    }
+
+    // Ownership filter shared by every single-exercise endpoint (#40 to #45).
     // "Not mine" and "does not exist" are indistinguishable on purpose.
     private IQueryable<Exercise> Owned(string specialistId, Guid id) =>
         _db.Exercises.Where(e => e.Id == id && e.SpecialistId == specialistId);

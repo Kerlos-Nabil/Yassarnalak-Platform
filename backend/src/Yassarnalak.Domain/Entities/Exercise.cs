@@ -7,7 +7,9 @@ public class Exercise
 {
     public const int MaxQuestions = 5;
     public const int MaxOptionsPerQuestion = 4;
+    public const int MaxTitleLength = 150;
     private const int DefaultMinOptionsPerQuestion = 2;
+    private const string CopySuffix = " (نسخة)";
 
     // EF Core needs a parameterless constructor. It is private so application code
     // must create an exercise through CreateDraft().
@@ -189,6 +191,42 @@ public class Exercise
 
         AudioFileId = string.IsNullOrWhiteSpace(audioFileId) ? null : audioFileId;
         UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>
+    /// Builds a new DRAFT copy for the same specialist (endpoint #45).
+    /// The audio file is NOT copied: two exercises must never share one stored file.
+    /// Works on archived exercises too, as a way to bring one back.
+    /// </summary>
+    public Exercise DuplicateAsDraft()
+    {
+        var maxBaseLength = MaxTitleLength - CopySuffix.Length;
+        var baseTitle = Title.Length > maxBaseLength
+            ? Title[..maxBaseLength].TrimEnd()
+            : Title;
+
+        // Deep copy: the copy must not share question/option objects with the original.
+        var copiedQuestions = Questions
+            .Select(q => new ExerciseQuestion
+            {
+                Question = q.Question,
+                CorrectOptionId = q.CorrectOptionId,
+                Options = q.Options
+                    .Select(o => new ExerciseOption { Id = o.Id, Text = o.Text })
+                    .ToList()
+            })
+            .ToList();
+
+        return CreateDraft(
+            SpecialistId,
+            TemplateId,
+            baseTitle + CopySuffix,
+            LearningDifficulty,
+            SkillArea,
+            Level,
+            copiedQuestions,
+            AudioText,
+            PrivateNote);
     }
 
     // Shared by CreateDraft and UpdateContent.

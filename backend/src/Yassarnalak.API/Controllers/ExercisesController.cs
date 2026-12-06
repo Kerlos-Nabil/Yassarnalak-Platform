@@ -121,4 +121,16 @@ public class ExercisesController : ControllerBase
 
         return Ok(ApiResponse<AudioUploadResultDto>.Ok(result));
     }
+
+    // #45
+    [HttpPost("{id:guid}/duplicate")]
+    public async Task<IActionResult> Duplicate(Guid id, CancellationToken ct)
+    {
+        var copy = await _exerciseService.DuplicateAsync(CurrentUserId, id, ct);
+
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = copy.Id },
+            ApiResponse<ExerciseDto>.Ok(copy));
+    }
 }

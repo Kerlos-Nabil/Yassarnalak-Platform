@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.Features.Exercises.DTOs;
 using Yassarnalak.Application.Interfaces;
@@ -12,12 +13,20 @@ public class ExerciseService : IExerciseService
 {
     private const int DefaultPageSize = 12;
     private const int MaxPageSize = 50;
+    private const string AudioFolder = "exercise-audio";
 
     private readonly IApplicationDbContext _db;
+    private readonly IFileStorageService _storage;
+    private readonly ILogger<ExerciseService> _logger;
 
-    public ExerciseService(IApplicationDbContext db)
+    public ExerciseService(
+        IApplicationDbContext db,
+        IFileStorageService storage,
+        ILogger<ExerciseService> logger)
     {
         _db = db;
+        _storage = storage;
+        _logger = logger;
     }
 
     public async Task<ExerciseDto> CreateDraftAsync(
@@ -216,7 +225,78 @@ public class ExerciseService : IExerciseService
         return exercise.ToDto();
     }
 
-    // Ownership filter shared by every single-exercise endpoint (#40 to #43).
+    // #44
+    public async Task<AudioUploadResultDto> UploadAudioAsync(
+        string specialistId,
+        Guid id,
+        AudioUploadDto upload,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id).FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        // Reject archived exercises BEFORE writing anything to storage.
+        exercise.EnsureEditable();
+
+        // The request size is capped by the controller (6 MB), so buffering is safe.
+        // Validating the real bytes is more reliable than trusting a declared length.
+        using var buffer = new MemoryStream();
+        await upload.Content.CopyToAsync(buffer, ct);
+
+        AudioFileValidator.EnsureValid(upload.FileName, upload.ContentType, buffer);
+        buffer.Position = 0;
+
+        var newFileId = await _storage.SaveAsync(
+            buffer,
+            Path.GetFileName(upload.FileName),
+            upload.ContentType!,
+            AudioFolder,
+            ct);
+
+        var replacedFileId = exercise.AudioFileId;
+        exercise.SetAudioFile(newFileId);
+
+        await SaveAndDeleteReplacedFileAsync(newFileId, replacedFileId, ct);
+
+        return new AudioUploadResultDto { AudioFileId = newFileId };
+    }
+
+    // #45
+    public async Task<ExerciseDto> DuplicateAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        // AsNoTracking: we only read the source. The copy is a brand-new entity.
+        var source = await Owned(specialistId, id)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        var copy = source.DuplicateAsDraft();
+
+        _db.Exercises.Add(copy);
+        await _db.SaveChangesAsync(ct);
+
+        return copy.ToDto();
+    }
+
+    // #46
+    public async Task<ExerciseDto> ArchiveAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id).FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        exercise.Archive();
+        await _db.SaveChangesAsync(ct);
+
+        return exercise.ToDto();
+    }
+
+    // Ownership filter shared by every single-exercise endpoint (#40 to #46).
     // "Not mine" and "does not exist" are indistinguishable on purpose.
     private IQueryable<Exercise> Owned(string specialistId, Guid id) =>
         _db.Exercises.Where(e => e.Id == id && e.SpecialistId == specialistId);
@@ -224,6 +304,42 @@ public class ExerciseService : IExerciseService
     // One message for "missing" and "not yours". Two messages would leak which ids exist.
     private static NotFoundException ExerciseNotFound() =>
         new("Exercise not found.");
+
+    // Files and the database cannot share a transaction. Order: save the database, then
+    // delete the replaced file. If the save fails, delete the newly written file instead
+    // so it never becomes an orphan.
+    private async Task SaveAndDeleteReplacedFileAsync(
+        string newFileId,
+        string? replacedFileId,
+        CancellationToken ct)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            await TryDeleteFileAsync(newFileId);
+            throw;
+        }
+
+        if (replacedFileId is not null && replacedFileId != newFileId)
+        {
+            await TryDeleteFileAsync(replacedFileId);
+        }
+    }
+
+    private async Task TryDeleteFileAsync(string fileId)
+    {
+        try
+        {
+            await _storage.DeleteAsync(fileId, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not delete audio file {FileId}.", fileId);
+        }
+    }
 
     // STAGE A: only "none" works. Stage B (README T5.2 merged) adds generate and upload here.
     private static Task ResolveAudioAsync(

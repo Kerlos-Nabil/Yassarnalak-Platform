@@ -73,3 +73,98 @@ Authorization: Bearer {{token}}
 ### #39 Invalid status must be 400
 GET {{host}}/api/exercises?status=draftt
 Authorization: Bearer {{token}}
+
+### #40 Get one exercise by id (owner)
+GET {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+
+### #40 Unknown id must be 404
+GET {{host}}/api/exercises/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### #40 Malformed id must be 404 (route constraint)
+GET {{host}}/api/exercises/not-a-guid
+Authorization: Bearer {{token}}
+
+### #41 Update an exercise (owner). Replace the id.
+PUT {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "كلمات الطبيعة (معدّل)",
+  "learningDifficulty": "dyslexia",
+  "skillArea": "reading",
+  "level": "easy",
+  "questions": [
+    {
+      "question": "اختر الكلمة الصحيحة",
+      "options": [
+        { "id": "o1", "text": "شَمْس" },
+        { "id": "o2", "text": "سَمْش" }
+      ],
+      "correctOptionId": "o1"
+    }
+  ],
+  "audioText": "شَمْس",
+  "privateNote": "Focus on initial sound"
+}
+
+### #41 Changing the template must be 400
+PUT {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "spelling",
+  "title": "Template change"
+}
+
+### #41 Whitespace title must be 400
+PUT {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "   "
+}
+
+### #41 More than five questions must be 400
+PUT {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "Too many",
+  "questions": [
+    { "question": "Q1", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q2", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q3", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q4", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q5", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q6", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" }
+  ]
+}
+
+### #41 Unknown id must be 404
+PUT {{host}}/api/exercises/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "Unknown"
+}
+
+### #41 Malformed id must be 404 (route constraint)
+PUT {{host}}/api/exercises/not-a-guid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "Malformed"
+}

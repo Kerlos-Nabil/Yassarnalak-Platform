@@ -7,7 +7,9 @@ public class Exercise
 {
     public const int MaxQuestions = 5;
     public const int MaxOptionsPerQuestion = 4;
+    public const int MaxTitleLength = 150;
     private const int DefaultMinOptionsPerQuestion = 2;
+    private const string CopySuffix = " (نسخة)";
 
     // EF Core needs a parameterless constructor. It is private so application code
     // must create an exercise through CreateDraft().
@@ -32,6 +34,9 @@ public class Exercise
     public List<ExerciseQuestion> Questions { get; private set; } = new();
 
     public string? AudioText { get; private set; }
+
+    /// <summary>Reference returned by the file storage service. Null when the exercise has no audio.</summary>
+    public string? AudioFileId { get; private set; }
 
     public string? PrivateNote { get; private set; }
 
@@ -87,6 +92,15 @@ public class Exercise
         return exercise;
     }
 
+    /// <summary>Throws a 409 if the exercise is archived. Archived exercises are read-only.</summary>
+    public void EnsureEditable()
+    {
+        if (Status == ExerciseStatus.Archived)
+        {
+            throw new ConflictException("Archived exercises cannot be edited.");
+        }
+    }
+
     /// <summary>
     /// Replaces the content of a draft or a published exercise (endpoint #41).
     /// A published exercise is visible to children, so the new content must still be publishable.
@@ -101,10 +115,7 @@ public class Exercise
         string? privateNote,
         ExerciseTemplate template)
     {
-        if (Status == ExerciseStatus.Archived)
-        {
-            throw new ConflictException("Archived exercises cannot be edited.");
-        }
+        EnsureEditable();
 
         var questionList = questions?.ToList() ?? new List<ExerciseQuestion>();
 
@@ -171,6 +182,66 @@ public class Exercise
 
         Status = ExerciseStatus.Published;
         UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>
+    /// Removes the exercise from the library and from new assignments (endpoint #46).
+    /// Past results are untouched. Archiving twice is a no-op.
+    /// </summary>
+    public void Archive()
+    {
+        if (Status == ExerciseStatus.Archived)
+        {
+            return;
+        }
+
+        Status = ExerciseStatus.Archived;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>Attaches (or, with null, removes) the stored audio file reference.</summary>
+    public void SetAudioFile(string? audioFileId)
+    {
+        EnsureEditable();
+
+        AudioFileId = string.IsNullOrWhiteSpace(audioFileId) ? null : audioFileId;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>
+    /// Builds a new DRAFT copy for the same specialist (endpoint #45).
+    /// The audio file is NOT copied: two exercises must never share one stored file.
+    /// Works on archived exercises too, as a way to bring one back.
+    /// </summary>
+    public Exercise DuplicateAsDraft()
+    {
+        var maxBaseLength = MaxTitleLength - CopySuffix.Length;
+        var baseTitle = Title.Length > maxBaseLength
+            ? Title[..maxBaseLength].TrimEnd()
+            : Title;
+
+        // Deep copy: the copy must not share question/option objects with the original.
+        var copiedQuestions = Questions
+            .Select(q => new ExerciseQuestion
+            {
+                Question = q.Question,
+                CorrectOptionId = q.CorrectOptionId,
+                Options = q.Options
+                    .Select(o => new ExerciseOption { Id = o.Id, Text = o.Text })
+                    .ToList()
+            })
+            .ToList();
+
+        return CreateDraft(
+            SpecialistId,
+            TemplateId,
+            baseTitle + CopySuffix,
+            LearningDifficulty,
+            SkillArea,
+            Level,
+            copiedQuestions,
+            AudioText,
+            PrivateNote);
     }
 
     // Shared by CreateDraft and UpdateContent.

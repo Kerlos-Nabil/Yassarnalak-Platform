@@ -49,6 +49,12 @@ public class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
             .HasColumnName("audio_text")
             .HasMaxLength(200);
 
+        // Reference returned by the file storage service. No foreign key yet:
+        // the file table belongs to Member 5 and does not exist. Add the FK when it does.
+        builder.Property(e => e.AudioFileId)
+            .HasColumnName("audio_file_id")
+            .HasMaxLength(100);
+
         builder.Property(e => e.PrivateNote)
             .HasColumnName("private_note")
             .HasMaxLength(1000);
@@ -89,5 +95,10 @@ public class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
         // Endpoint #39 filters by owner and usually by status.
         builder.HasIndex(e => new { e.SpecialistId, e.Status })
             .HasDatabaseName("ix_exercise_specialist_status");
+
+        // Endpoint #86 (files, Member 5) finds the exercise that owns an audio file
+        // to decide who may download it.
+        builder.HasIndex(e => e.AudioFileId)
+            .HasDatabaseName("ix_exercise_audio_file_id");
     }
 }

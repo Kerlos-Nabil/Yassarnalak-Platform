@@ -30,4 +30,10 @@ public interface IExerciseService
         string specialistId,
         Guid id,
         CancellationToken ct = default);
+
+    Task<ExerciseDto> PublishAsync(
+        string specialistId,
+        Guid id,
+        PublishExerciseDto dto,
+        CancellationToken ct = default);
 }

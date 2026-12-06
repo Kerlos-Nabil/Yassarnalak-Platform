@@ -183,6 +183,39 @@ public class ExerciseService : IExerciseService
         return exercise.ToPreviewDto();
     }
 
+    // #43
+    public async Task<ExerciseDto> PublishAsync(
+        string specialistId,
+        Guid id,
+        PublishExerciseDto dto,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id).FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        // Publishing twice is a no-op (spec #43): nothing to validate, no second audio file.
+        if (exercise.Status == ExerciseStatus.Published)
+        {
+            return exercise.ToDto();
+        }
+
+        var template = await _db.ExerciseTemplates
+            .AsNoTracking()
+            .FirstAsync(t => t.Id == exercise.TemplateId, ct);
+
+        // Step 1: strict checks (throws field-level errors, changes nothing).
+        exercise.EnsureCanPublish(template);
+
+        // Step 2: audio. If this throws, the exercise stays a draft because step 3 never runs.
+        await ResolveAudioAsync(dto.AudioSource!.Value, exercise, ct);
+
+        // Step 3: only now change the status.
+        exercise.MarkPublished();
+        await _db.SaveChangesAsync(ct);
+
+        return exercise.ToDto();
+    }
+
     // Ownership filter shared by every single-exercise endpoint (#40 to #43).
     // "Not mine" and "does not exist" are indistinguishable on purpose.
     private IQueryable<Exercise> Owned(string specialistId, Guid id) =>
@@ -191,4 +224,20 @@ public class ExerciseService : IExerciseService
     // One message for "missing" and "not yours". Two messages would leak which ids exist.
     private static NotFoundException ExerciseNotFound() =>
         new("Exercise not found.");
+
+    // STAGE A: only "none" works. Stage B (README T5.2 merged) adds generate and upload here.
+    private static Task ResolveAudioAsync(
+        AudioSource source,
+        Exercise exercise,
+        CancellationToken ct)
+    {
+        if (source == AudioSource.None)
+        {
+            return Task.CompletedTask;
+        }
+
+        throw new DomainValidationException(
+            $"audioSource '{source.ToString().ToLowerInvariant()}' is not available yet. " +
+            "Publish with 'none' until file storage and text-to-speech are merged.");
+    }
 }

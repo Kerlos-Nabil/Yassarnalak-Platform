@@ -79,4 +79,16 @@ public class ExercisesController : ControllerBase
 
         return Ok(ApiResponse<ExercisePreviewDto>.Ok(preview));
     }
+
+    // #43
+    [HttpPost("{id:guid}/publish")]
+    public async Task<IActionResult> Publish(
+        Guid id,
+        [FromBody] PublishExerciseDto dto,
+        CancellationToken ct)
+    {
+        var exercise = await _exerciseService.PublishAsync(CurrentUserId, id, dto, ct);
+
+        return Ok(ApiResponse<ExerciseDto>.Ok(exercise));
+    }
 }

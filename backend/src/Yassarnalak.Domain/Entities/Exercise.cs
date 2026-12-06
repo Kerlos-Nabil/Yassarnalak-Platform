@@ -136,6 +136,43 @@ public class Exercise
             privateNote);
     }
 
+    /// <summary>
+    /// Runs the strict publish checks (endpoint #43, step 1). Throws a ValidationException
+    /// with field-level errors. Does not change the exercise.
+    /// </summary>
+    public void EnsureCanPublish(ExerciseTemplate template)
+    {
+        if (Status == ExerciseStatus.Archived)
+        {
+            throw new ConflictException("Archived exercises cannot be published.");
+        }
+
+        var errors = CollectPublishErrors(
+            LearningDifficulty,
+            SkillArea,
+            Level,
+            Questions,
+            AudioText,
+            template);
+
+        if (errors.Count > 0)
+        {
+            throw new ValidationException("The exercise is not ready to be published.", errors);
+        }
+    }
+
+    /// <summary>Sets the status to Published. Call it only after the audio step succeeded.</summary>
+    public void MarkPublished()
+    {
+        if (Status == ExerciseStatus.Published)
+        {
+            return;
+        }
+
+        Status = ExerciseStatus.Published;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
     // Shared by CreateDraft and UpdateContent.
     private void SetContent(
         string title,

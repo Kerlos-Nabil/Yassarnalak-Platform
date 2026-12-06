@@ -101,7 +101,7 @@ public class ExercisesController : ControllerBase
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> UploadAudio(
         Guid id,
-        [FromForm] IFormFile file,
+        IFormFile file,
         CancellationToken ct)
     {
         // The controller translates the ASP.NET type (IFormFile) into a plain stream,

@@ -133,4 +133,13 @@ public class ExercisesController : ControllerBase
             new { id = copy.Id },
             ApiResponse<ExerciseDto>.Ok(copy));
     }
+
+    // #46
+    [HttpPost("{id:guid}/archive")]
+    public async Task<IActionResult> Archive(Guid id, CancellationToken ct)
+    {
+        var exercise = await _exerciseService.ArchiveAsync(CurrentUserId, id, ct);
+
+        return Ok(ApiResponse<ExerciseDto>.Ok(exercise));
+    }
 }

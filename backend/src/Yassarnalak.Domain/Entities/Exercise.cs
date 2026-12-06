@@ -184,6 +184,21 @@ public class Exercise
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
+    /// <summary>
+    /// Removes the exercise from the library and from new assignments (endpoint #46).
+    /// Past results are untouched. Archiving twice is a no-op.
+    /// </summary>
+    public void Archive()
+    {
+        if (Status == ExerciseStatus.Archived)
+        {
+            return;
+        }
+
+        Status = ExerciseStatus.Archived;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
     /// <summary>Attaches (or, with null, removes) the stored audio file reference.</summary>
     public void SetAudioFile(string? audioFileId)
     {

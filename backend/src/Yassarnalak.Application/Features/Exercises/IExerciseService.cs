@@ -49,4 +49,10 @@ public interface IExerciseService
         string specialistId,
         Guid id,
         CancellationToken ct = default);
+
+    // #46
+    Task<ExerciseDto> ArchiveAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default);
 }

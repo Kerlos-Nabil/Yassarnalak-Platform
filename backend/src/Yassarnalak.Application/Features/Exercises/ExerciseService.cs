@@ -281,7 +281,22 @@ public class ExerciseService : IExerciseService
         return copy.ToDto();
     }
 
-    // Ownership filter shared by every single-exercise endpoint (#40 to #45).
+    // #46
+    public async Task<ExerciseDto> ArchiveAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id).FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        exercise.Archive();
+        await _db.SaveChangesAsync(ct);
+
+        return exercise.ToDto();
+    }
+
+    // Ownership filter shared by every single-exercise endpoint (#40 to #46).
     // "Not mine" and "does not exist" are indistinguishable on purpose.
     private IQueryable<Exercise> Owned(string specialistId, Guid id) =>
         _db.Exercises.Where(e => e.Id == id && e.SpecialistId == specialistId);

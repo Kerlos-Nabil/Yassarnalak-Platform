@@ -25,4 +25,9 @@ public interface IExerciseService
         Guid id,
         UpdateExerciseDto dto,
         CancellationToken ct = default);
+
+    Task<ExercisePreviewDto> GetPreviewAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default);
 }

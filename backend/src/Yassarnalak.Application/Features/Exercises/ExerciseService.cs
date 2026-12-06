@@ -168,6 +168,21 @@ public class ExerciseService : IExerciseService
         return exercise.ToDto();
     }
 
+    // #42
+    public async Task<ExercisePreviewDto> GetPreviewAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id)
+            .AsNoTracking()
+            .Include(e => e.Template) // we need the template's layout key
+            .FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        return exercise.ToPreviewDto();
+    }
+
     // Ownership filter shared by every single-exercise endpoint (#40 to #43).
     // "Not mine" and "does not exist" are indistinguishable on purpose.
     private IQueryable<Exercise> Owned(string specialistId, Guid id) =>

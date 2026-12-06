@@ -27,6 +27,8 @@ public interface IApplicationDbContext
 
     DbSet<QuestionLike> QuestionLikes { get; }
 
+    DbSet<Booking> Bookings { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

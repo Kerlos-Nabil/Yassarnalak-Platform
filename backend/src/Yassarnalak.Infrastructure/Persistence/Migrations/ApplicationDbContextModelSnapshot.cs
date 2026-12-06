@@ -368,6 +368,87 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogEntries");
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Booking", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<string>("ChildId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("child_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("DoctorId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("doctor_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("ParentId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("Slot")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("slot");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Confirmed")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId");
+
+                    b.HasIndex("DoctorId", "Date", "Slot")
+                        .IsUnique()
+                        .HasDatabaseName("IX_bookings_doctor_date_slot_active")
+                        .HasFilter("[status] <> N'Cancelled'");
+
+                    b.HasIndex("DoctorId", "Status", "Date");
+
+                    b.HasIndex("ParentId", "ChildId", "DoctorId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_bookings_parent_child_doctor_confirmed")
+                        .HasFilter("[status] = N'Confirmed'");
+
+                    b.HasIndex("ParentId", "Status", "Date");
+
+                    b.ToTable("bookings", (string)null);
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>
                 {
                     b.Property<Guid>("Id")
@@ -671,6 +752,7 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnName("license_no");
 
                     b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("RejectionReason")
@@ -860,6 +942,10 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.Navigation("Specialist");
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Booking", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Child", "Child")
+                        .WithMany("Bookings")
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Assignment", b =>
                 {
                     b.HasOne("Yassarnalak.Domain.Entities.Specialist", null)
@@ -874,6 +960,23 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("Yassarnalak.Domain.Entities.Doctor", "Doctor")
+                        .WithMany("Bookings")
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
+                        .WithMany("Bookings")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Child");
+
+                    b.Navigation("Doctor");
+
+                    b.Navigation("Parent");
                     b.HasOne("Yassarnalak.Domain.Entities.Exercise", "Exercise")
                         .WithMany()
                         .HasForeignKey("ExerciseId")
@@ -1085,13 +1188,22 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.Navigation("Likes");
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
+                {
+                    b.Navigation("Bookings");
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
                 {
+                    b.Navigation("Bookings");
+
                     b.Navigation("Children");
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
                 {
+                    b.Navigation("Bookings");
+
                     b.Navigation("Children");
 
                     b.Navigation("QuestionLikes");

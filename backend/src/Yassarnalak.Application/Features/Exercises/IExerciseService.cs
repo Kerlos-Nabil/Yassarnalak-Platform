@@ -14,4 +14,15 @@ public interface IExerciseService
         string specialistId,
         ExerciseListQuery query,
         CancellationToken ct = default);
+
+    Task<ExerciseDto> GetByIdAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default);
+
+    Task<ExerciseDto> UpdateAsync(
+        string specialistId,
+        Guid id,
+        UpdateExerciseDto dto,
+        CancellationToken ct = default);
 }

@@ -117,4 +117,63 @@ public class ExerciseService : IExerciseService
             TotalCount = totalCount
         };
     }
+
+    // #40
+    public async Task<ExerciseDto> GetByIdAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        var exercise = await Owned(specialistId, id)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        return exercise.ToDto();
+    }
+
+    // #41
+    public async Task<ExerciseDto> UpdateAsync(
+        string specialistId,
+        Guid id,
+        UpdateExerciseDto dto,
+        CancellationToken ct = default)
+    {
+        // Tracked (no AsNoTracking): we change it and call SaveChanges.
+        var exercise = await Owned(specialistId, id).FirstOrDefaultAsync(ct)
+            ?? throw ExerciseNotFound();
+
+        if (!string.Equals(dto.TemplateId, exercise.TemplateId, StringComparison.Ordinal))
+        {
+            throw new DomainValidationException(
+                "The template of an existing exercise cannot be changed. Create a new exercise instead.");
+        }
+
+        var template = await _db.ExerciseTemplates
+            .AsNoTracking()
+            .FirstAsync(t => t.Id == exercise.TemplateId, ct);
+
+        exercise.UpdateContent(
+            dto.Title,
+            dto.LearningDifficulty,
+            dto.SkillArea ?? template.SkillArea,
+            dto.Level,
+            dto.Questions?.Select(q => q.ToEntity()),
+            dto.AudioText,
+            dto.PrivateNote,
+            template);
+
+        await _db.SaveChangesAsync(ct);
+
+        return exercise.ToDto();
+    }
+
+    // Ownership filter shared by every single-exercise endpoint (#40 to #43).
+    // "Not mine" and "does not exist" are indistinguishable on purpose.
+    private IQueryable<Exercise> Owned(string specialistId, Guid id) =>
+        _db.Exercises.Where(e => e.Id == id && e.SpecialistId == specialistId);
+
+    // One message for "missing" and "not yours". Two messages would leak which ids exist.
+    private static NotFoundException ExerciseNotFound() =>
+        new("Exercise not found.");
 }

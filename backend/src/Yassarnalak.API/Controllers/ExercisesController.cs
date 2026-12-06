@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.Features.Exercises;
 using Yassarnalak.Application.Features.Exercises.DTOs;
-using Yassarnalak.Domain.Exceptions;
 
 namespace Yassarnalak.API.Controllers;
 
@@ -20,43 +19,24 @@ public class ExercisesController : ControllerBase
         _exerciseService = exerciseService;
     }
 
+    // The id of the logged-in user, from the JWT. The middleware turns this exception into a 401.
+    private string CurrentUserId =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new UnauthorizedAccessException("Invalid user identifier in token.");
+
     // #38
     [HttpPost]
     public async Task<IActionResult> CreateDraft(
         [FromBody] CreateExerciseDto dto,
         CancellationToken ct)
     {
-        var specialistId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var exercise = await _exerciseService.CreateDraftAsync(CurrentUserId, dto, ct);
 
-        if (string.IsNullOrEmpty(specialistId))
-        {
-            return Unauthorized(new
-            {
-                success = false,
-                data = (object?)null,
-                message = "Invalid user identifier in token."
-            });
-        }
-
-        try
-        {
-            var exercise = await _exerciseService.CreateDraftAsync(specialistId, dto, ct);
-
-            // 201 must carry a Location header that points at GET /api/exercises/{id} (#40).
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = exercise.Id },
-                ApiResponse<ExerciseDto>.Ok(exercise));
-        }
-        catch (DomainValidationException ex)
-        {
-            return BadRequest(new
-            {
-                success = false,
-                data = (object?)null,
-                message = ex.Message
-            });
-        }
+        // 201 with a Location header pointing at GET /api/exercises/{id} (#40).
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = exercise.Id },
+            ApiResponse<ExerciseDto>.Ok(exercise));
     }
 
     // #39
@@ -65,19 +45,7 @@ public class ExercisesController : ControllerBase
         [FromQuery] ExerciseListQuery query,
         CancellationToken ct)
     {
-        var specialistId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (string.IsNullOrEmpty(specialistId))
-        {
-            return Unauthorized(new
-            {
-                success = false,
-                data = (object?)null,
-                message = "Invalid user identifier in token."
-            });
-        }
-
-        var result = await _exerciseService.ListMineAsync(specialistId, query, ct);
+        var result = await _exerciseService.ListMineAsync(CurrentUserId, query, ct);
 
         return Ok(ApiResponse<PagedResult<ExerciseListItemDto>>.Ok(result));
     }
@@ -86,19 +54,40 @@ public class ExercisesController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
-        var specialistId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var exercise = await _exerciseService.GetByIdAsync(CurrentUserId, id, ct);
 
-        if (string.IsNullOrEmpty(specialistId))
-        {
-            return Unauthorized(new
-            {
-                success = false,
-                data = (object?)null,
-                message = "Invalid user identifier in token."
-            });
-        }
+        return Ok(ApiResponse<ExerciseDto>.Ok(exercise));
+    }
 
-        var exercise = await _exerciseService.GetByIdAsync(specialistId, id, ct);
+    // #41
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(
+        Guid id,
+        [FromBody] UpdateExerciseDto dto,
+        CancellationToken ct)
+    {
+        var exercise = await _exerciseService.UpdateAsync(CurrentUserId, id, dto, ct);
+
+        return Ok(ApiResponse<ExerciseDto>.Ok(exercise));
+    }
+
+    // #42
+    [HttpGet("{id:guid}/preview")]
+    public async Task<IActionResult> Preview(Guid id, CancellationToken ct)
+    {
+        var preview = await _exerciseService.GetPreviewAsync(CurrentUserId, id, ct);
+
+        return Ok(ApiResponse<ExercisePreviewDto>.Ok(preview));
+    }
+
+    // #43
+    [HttpPost("{id:guid}/publish")]
+    public async Task<IActionResult> Publish(
+        Guid id,
+        [FromBody] PublishExerciseDto dto,
+        CancellationToken ct)
+    {
+        var exercise = await _exerciseService.PublishAsync(CurrentUserId, id, dto, ct);
 
         return Ok(ApiResponse<ExerciseDto>.Ok(exercise));
     }

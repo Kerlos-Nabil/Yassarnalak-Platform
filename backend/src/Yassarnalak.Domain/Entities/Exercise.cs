@@ -7,6 +7,7 @@ public class Exercise
 {
     public const int MaxQuestions = 5;
     public const int MaxOptionsPerQuestion = 4;
+    private const int DefaultMinOptionsPerQuestion = 2;
 
     // EF Core needs a parameterless constructor. It is private so application code
     // must create an exercise through CreateDraft().
@@ -86,7 +87,93 @@ public class Exercise
         return exercise;
     }
 
-    // Shared by CreateDraft now and by UpdateDraft (endpoint #41) later.
+    /// <summary>
+    /// Replaces the content of a draft or a published exercise (endpoint #41).
+    /// A published exercise is visible to children, so the new content must still be publishable.
+    /// </summary>
+    public void UpdateContent(
+        string title,
+        LearningDifficulty? learningDifficulty,
+        string? skillArea,
+        SkillLevel? level,
+        IEnumerable<ExerciseQuestion>? questions,
+        string? audioText,
+        string? privateNote,
+        ExerciseTemplate template)
+    {
+        if (Status == ExerciseStatus.Archived)
+        {
+            throw new ConflictException("Archived exercises cannot be edited.");
+        }
+
+        var questionList = questions?.ToList() ?? new List<ExerciseQuestion>();
+
+        // Validate the NEW values before touching any property, so a rejected
+        // edit never leaves the entity half-changed.
+        if (Status == ExerciseStatus.Published)
+        {
+            var errors = CollectPublishErrors(
+                learningDifficulty,
+                skillArea,
+                level,
+                questionList,
+                audioText,
+                template);
+
+            if (errors.Count > 0)
+            {
+                throw new ValidationException("A published exercise must stay complete.", errors);
+            }
+        }
+
+        SetContent(
+            title,
+            learningDifficulty,
+            skillArea,
+            level,
+            questionList,
+            audioText,
+            privateNote);
+    }
+
+    /// <summary>
+    /// Runs the strict publish checks (endpoint #43, step 1). Throws a ValidationException
+    /// with field-level errors. Does not change the exercise.
+    /// </summary>
+    public void EnsureCanPublish(ExerciseTemplate template)
+    {
+        if (Status == ExerciseStatus.Archived)
+        {
+            throw new ConflictException("Archived exercises cannot be published.");
+        }
+
+        var errors = CollectPublishErrors(
+            LearningDifficulty,
+            SkillArea,
+            Level,
+            Questions,
+            AudioText,
+            template);
+
+        if (errors.Count > 0)
+        {
+            throw new ValidationException("The exercise is not ready to be published.", errors);
+        }
+    }
+
+    /// <summary>Sets the status to Published. Call it only after the audio step succeeded.</summary>
+    public void MarkPublished()
+    {
+        if (Status == ExerciseStatus.Published)
+        {
+            return;
+        }
+
+        Status = ExerciseStatus.Published;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    // Shared by CreateDraft and UpdateContent.
     private void SetContent(
         string title,
         LearningDifficulty? learningDifficulty,
@@ -123,5 +210,100 @@ public class Exercise
         AudioText = audioText;
         PrivateNote = privateNote;
         UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    // The strict rules. It is static and takes values (not "this"), so it can check
+    // either the current state (publish, #43) or proposed new content (#41).
+    // Keys of the returned dictionary are the field names the form can highlight,
+    // e.g. "level" or "questions[2].options".
+    private static Dictionary<string, string[]> CollectPublishErrors(
+        LearningDifficulty? learningDifficulty,
+        string? skillArea,
+        SkillLevel? level,
+        IReadOnlyList<ExerciseQuestion> questions,
+        string? audioText,
+        ExerciseTemplate template)
+    {
+        var errors = new Dictionary<string, List<string>>();
+
+        void Add(string field, string message)
+        {
+            if (!errors.TryGetValue(field, out var list))
+            {
+                list = new List<string>();
+                errors[field] = list;
+            }
+
+            list.Add(message);
+        }
+
+        // "Required fields" come from the template, so one backend serves every template.
+        bool IsRequired(string key) => template.Fields.Any(f => f.key == key && f.Required);
+
+        var optionsField = template.Fields.FirstOrDefault(f => f.key == "options");
+        var minOptions = optionsField?.Min ?? DefaultMinOptionsPerQuestion;
+        var maxOptions = Math.Min(optionsField?.Max ?? MaxOptionsPerQuestion, MaxOptionsPerQuestion);
+
+        if (learningDifficulty is null || learningDifficulty == Enums.LearningDifficulty.Unknown)
+        {
+            Add("learningDifficulty", "Learning difficulty is required to publish.");
+        }
+
+        if (string.IsNullOrWhiteSpace(skillArea))
+        {
+            Add("skillArea", "Skill area is required to publish.");
+        }
+
+        if (level is null)
+        {
+            Add("level", "Level is required to publish.");
+        }
+
+        if (IsRequired("audioText") && string.IsNullOrWhiteSpace(audioText))
+        {
+            Add("audioText", "The spoken text is required to publish.");
+        }
+
+        if (questions.Count != MaxQuestions)
+        {
+            Add("questions", $"Exactly {MaxQuestions} questions are required to publish (found {questions.Count}).");
+        }
+
+        for (var i = 0; i < questions.Count; i++)
+        {
+            var question = questions[i];
+            var path = $"questions[{i}]";
+
+            if (IsRequired("question") && string.IsNullOrWhiteSpace(question.Question))
+            {
+                Add($"{path}.question", "The question text is required.");
+            }
+
+            if (question.Options.Count < minOptions || question.Options.Count > maxOptions)
+            {
+                Add($"{path}.options", $"A question needs between {minOptions} and {maxOptions} options.");
+            }
+
+            if (question.Options.Any(o => string.IsNullOrWhiteSpace(o.Text)))
+            {
+                Add($"{path}.options", "Options cannot be empty.");
+            }
+
+            if (question.Options.Select(o => o.Id).Distinct().Count() != question.Options.Count)
+            {
+                Add($"{path}.options", "Option ids must be unique.");
+            }
+
+            var correctCount = string.IsNullOrWhiteSpace(question.CorrectOptionId)
+                ? 0
+                : question.Options.Count(o => o.Id == question.CorrectOptionId);
+
+            if (correctCount != 1)
+            {
+                Add($"{path}.correctOptionId", "Exactly one option must be marked as correct.");
+            }
+        }
+
+        return errors.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray());
     }
 }

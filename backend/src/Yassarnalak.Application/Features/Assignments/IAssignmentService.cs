@@ -1,4 +1,5 @@
 using Yassarnalak.Application.Features.Assignments.DTOs;
+using Yassarnalak.Domain.Enums;
 
 namespace Yassarnalak.Application.Features.Assignments;
 
@@ -9,5 +10,13 @@ public interface IAssignmentService
         string specialistId,
         Guid exerciseId,
         AssignExerciseDto dto,
+        CancellationToken ct = default);
+
+    // #48
+    Task<List<ChildAssignmentDto>> GetForChildAsync(
+        string userId,
+        string role,
+        string childId,
+        AssignmentStatus? status,
         CancellationToken ct = default);
 }

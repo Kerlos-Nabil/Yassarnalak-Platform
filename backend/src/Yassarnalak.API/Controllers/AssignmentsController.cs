@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.Features.Assignments;
 using Yassarnalak.Application.Features.Assignments.DTOs;
+using Yassarnalak.Domain.Enums;
 
 namespace Yassarnalak.API.Controllers;
 
@@ -23,6 +24,10 @@ public class AssignmentsController : ControllerBase
         User.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new UnauthorizedAccessException("Invalid user identifier in token.");
 
+    private string CurrentRole =>
+        User.FindFirstValue(ClaimTypes.Role)
+        ?? throw new UnauthorizedAccessException("Invalid role in token.");
+
     // #47
     [HttpPost("exercises/{id:guid}/assign")]
     [Authorize(Roles = "Specialist")]
@@ -36,5 +41,23 @@ public class AssignmentsController : ControllerBase
         return StatusCode(
             StatusCodes.Status201Created,
             ApiResponse<List<AssignmentCreatedDto>>.Ok(created));
+    }
+
+    // #48
+    [HttpGet("children/{childId}/assignments")]
+    [Authorize(Roles = "Parent,Specialist,Doctor")]
+    public async Task<IActionResult> GetForChild(
+        string childId,
+        [FromQuery] AssignmentStatus? status,
+        CancellationToken ct)
+    {
+        var assignments = await _assignmentService.GetForChildAsync(
+            CurrentUserId,
+            CurrentRole,
+            childId,
+            status,
+            ct);
+
+        return Ok(ApiResponse<List<ChildAssignmentDto>>.Ok(assignments));
     }
 }

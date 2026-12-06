@@ -33,6 +33,9 @@ public class Exercise
 
     public string? AudioText { get; private set; }
 
+    /// <summary>Reference returned by the file storage service. Null when the exercise has no audio.</summary>
+    public string? AudioFileId { get; private set; }
+
     public string? PrivateNote { get; private set; }
 
     public ExerciseStatus Status { get; private set; }
@@ -87,6 +90,15 @@ public class Exercise
         return exercise;
     }
 
+    /// <summary>Throws a 409 if the exercise is archived. Archived exercises are read-only.</summary>
+    public void EnsureEditable()
+    {
+        if (Status == ExerciseStatus.Archived)
+        {
+            throw new ConflictException("Archived exercises cannot be edited.");
+        }
+    }
+
     /// <summary>
     /// Replaces the content of a draft or a published exercise (endpoint #41).
     /// A published exercise is visible to children, so the new content must still be publishable.
@@ -101,10 +113,7 @@ public class Exercise
         string? privateNote,
         ExerciseTemplate template)
     {
-        if (Status == ExerciseStatus.Archived)
-        {
-            throw new ConflictException("Archived exercises cannot be edited.");
-        }
+        EnsureEditable();
 
         var questionList = questions?.ToList() ?? new List<ExerciseQuestion>();
 
@@ -170,6 +179,15 @@ public class Exercise
         }
 
         Status = ExerciseStatus.Published;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>Attaches (or, with null, removes) the stored audio file reference.</summary>
+    public void SetAudioFile(string? audioFileId)
+    {
+        EnsureEditable();
+
+        AudioFileId = string.IsNullOrWhiteSpace(audioFileId) ? null : audioFileId;
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 

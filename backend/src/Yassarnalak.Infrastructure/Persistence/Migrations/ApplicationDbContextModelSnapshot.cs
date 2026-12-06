@@ -325,6 +325,11 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<string>("AudioFileId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("audio_file_id");
+
                     b.Property<string>("AudioText")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
@@ -383,6 +388,9 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AudioFileId")
+                        .HasDatabaseName("ix_exercise_audio_file_id");
 
                     b.HasIndex("TemplateId");
 

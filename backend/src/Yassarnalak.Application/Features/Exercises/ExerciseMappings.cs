@@ -33,6 +33,7 @@ internal static class ExerciseMappings
         Level = exercise.Level,
         Questions = exercise.Questions.Select(q => q.ToDto()).ToList(),
         AudioText = exercise.AudioText,
+        AudioFileId = exercise.AudioFileId,
         PrivateNote = exercise.PrivateNote,
         Status = exercise.Status,
         CreatedAt = exercise.CreatedAt,

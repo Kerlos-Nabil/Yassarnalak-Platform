@@ -12,6 +12,9 @@ namespace Yassarnalak.API.Controllers;
 [Authorize(Roles = "Specialist")]
 public class ExercisesController : ControllerBase
 {
+    // 5 MB file + multipart overhead. Larger requests are rejected before they are read.
+    private const int MaxAudioRequestBytes = 6 * 1024 * 1024;
+
     private readonly IExerciseService _exerciseService;
 
     public ExercisesController(IExerciseService exerciseService)
@@ -90,5 +93,32 @@ public class ExercisesController : ControllerBase
         var exercise = await _exerciseService.PublishAsync(CurrentUserId, id, dto, ct);
 
         return Ok(ApiResponse<ExerciseDto>.Ok(exercise));
+    }
+
+    // #44
+    [HttpPost("{id:guid}/audio")]
+    [RequestSizeLimit(MaxAudioRequestBytes)]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> UploadAudio(
+        Guid id,
+        [FromForm] IFormFile file,
+        CancellationToken ct)
+    {
+        // The controller translates the ASP.NET type (IFormFile) into a plain stream,
+        // so the Application layer stays free of web types.
+        await using var stream = file.OpenReadStream();
+
+        var result = await _exerciseService.UploadAudioAsync(
+            CurrentUserId,
+            id,
+            new AudioUploadDto
+            {
+                Content = stream,
+                FileName = file.FileName,
+                ContentType = file.ContentType
+            },
+            ct);
+
+        return Ok(ApiResponse<AudioUploadResultDto>.Ok(result));
     }
 }

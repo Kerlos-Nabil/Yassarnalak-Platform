@@ -289,6 +289,55 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.UseTptMappingStrategy();
                 });
 
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Assignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<string>("AssignedBy")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<string>("ChildId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("child_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("completed_at");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("exercise_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedBy");
+
+                    b.HasIndex("ExerciseId")
+                        .HasDatabaseName("ix_assignment_exercise");
+
+                    b.HasIndex("ChildId", "Status")
+                        .HasDatabaseName("ix_assignment_child_status");
+
+                    b.ToTable("assignment", (string)null);
+                });
+
             modelBuilder.Entity("Yassarnalak.Domain.Entities.AuditLogEntry", b =>
                 {
                     b.Property<string>("Id")
@@ -809,6 +858,29 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.Navigation("Question");
 
                     b.Navigation("Specialist");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Assignment", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Specialist", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedBy")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("ChildId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Exercise", "Exercise")
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>

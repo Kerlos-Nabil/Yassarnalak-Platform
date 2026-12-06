@@ -13,6 +13,7 @@ public static class DevelopmentFakesExtensions
     public static IServiceCollection AddDevelopmentFakes(this IServiceCollection services)
     {
         services.TryAddScoped<IFileStorageService, DevelopmentFileStorageService>();
+        services.TryAddScoped<IChildAccessChecker, DevelopmentChildAccessChecker>();
 
         return services;
     }

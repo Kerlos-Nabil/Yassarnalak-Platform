@@ -52,4 +52,13 @@ public class NotificationsController : ControllerBase
 
         return Ok(ApiResponse<NotificationDto>.Ok(result));
     }
+
+    // #76
+    [HttpPost("read-all")]
+    public async Task<IActionResult> MarkAllAsRead(CancellationToken ct)
+    {
+        var result = await _notificationService.MarkAllAsReadAsync(CurrentUserId, ct);
+
+        return Ok(ApiResponse<MarkAllReadResultDto>.Ok(result));
+    }
 }

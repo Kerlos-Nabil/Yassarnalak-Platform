@@ -102,6 +102,31 @@ public class NotificationService : INotificationService
         return ToDto(notification);
     }
 
+    // #76
+    public async Task<MarkAllReadResultDto> MarkAllAsReadAsync(
+        string userId,
+        CancellationToken ct = default)
+    {
+        // Load and loop instead of ExecuteUpdate: the in-memory test provider does not
+        // support ExecuteUpdate, and a single user's unread set is small.
+        var unread = await OwnedBy(userId)
+            .Where(n => !n.IsRead)
+            .ToListAsync(ct);
+
+        foreach (var notification in unread)
+        {
+            notification.MarkAsRead();
+        }
+
+        if (unread.Count > 0)
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+
+        // Idempotent: a second call finds nothing unread and returns 0.
+        return new MarkAllReadResultDto { Updated = unread.Count };
+    }
+
     // Ownership filter shared by every notification method. Users only ever see their own rows.
     private IQueryable<Notification> OwnedBy(string userId) =>
         _db.Notifications.Where(n => n.UserId == userId);

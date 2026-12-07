@@ -34,3 +34,9 @@ public class UnreadCountDto
 {
     public int Count { get; set; }
 }
+
+public class MarkAllReadResultDto
+{
+    /// <summary>How many notifications were changed from unread to read.</summary>
+    public int Updated { get; set; }
+}

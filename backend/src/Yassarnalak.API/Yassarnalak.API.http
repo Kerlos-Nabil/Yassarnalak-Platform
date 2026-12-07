@@ -168,3 +168,22 @@ Content-Type: application/json
   "templateId": "listen-choose",
   "title": "Malformed"
 }
+
+### #73 List my notifications (default page 1, page size 12)
+GET {{host}}/api/notifications
+Authorization: Bearer {{token}}
+
+### #73 Unread only, second page, five per page
+GET {{host}}/api/notifications?unreadOnly=true&page=2&pageSize=5
+Authorization: Bearer {{token}}
+
+### #73 Page size is clamped to 50
+GET {{host}}/api/notifications?pageSize=100
+Authorization: Bearer {{token}}
+
+### #73 Page zero is clamped to 1
+GET {{host}}/api/notifications?page=0
+Authorization: Bearer {{token}}
+
+### #73 No token must be 401
+GET {{host}}/api/notifications

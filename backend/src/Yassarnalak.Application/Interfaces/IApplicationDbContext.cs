@@ -27,6 +27,8 @@ public interface IApplicationDbContext
 
     DbSet<QuestionLike> QuestionLikes { get; }
 
+    DbSet<Notification> Notifications { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

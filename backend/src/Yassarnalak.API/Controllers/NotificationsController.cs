@@ -1,0 +1,37 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Yassarnalak.Application.Common.Models;
+using Yassarnalak.Application.Features.Notifications;
+using Yassarnalak.Application.Features.Notifications.DTOs;
+
+namespace Yassarnalak.API.Controllers;
+
+[ApiController]
+[Route("api/notifications")]
+[Authorize] // any logged-in user; ownership is enforced inside the service
+public class NotificationsController : ControllerBase
+{
+    private readonly INotificationService _notificationService;
+
+    public NotificationsController(INotificationService notificationService)
+    {
+        _notificationService = notificationService;
+    }
+
+    // The id of the logged-in user, from the JWT. The middleware turns this exception into a 401.
+    private string CurrentUserId =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new UnauthorizedAccessException("Invalid user identifier in token.");
+
+    // #73
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] NotificationListQuery query,
+        CancellationToken ct)
+    {
+        var result = await _notificationService.ListAsync(CurrentUserId, query, ct);
+
+        return Ok(ApiResponse<PagedResult<NotificationDto>>.Ok(result));
+    }
+}

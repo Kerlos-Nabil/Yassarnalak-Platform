@@ -10,10 +10,15 @@ public class PagedResult<T>
 
     public int TotalCount { get; init; }
 
-    public int TotalPages => PageSize <= 0
-        ? 0
-        : (int)Math.Ceiling(TotalCount / (double)PageSize);
 
+    private int? _totalPages;
+    public int TotalPages
+    {
+        get => _totalPages ?? (PageSize <= 0
+            ? 0
+            : (int)Math.Ceiling(TotalCount / (double)PageSize));
+        set => _totalPages = value;
+    }
     public static PagedResult<T> Create(IReadOnlyList<T> items, int page, int pageSize, int totalCount) =>
         new()
         {

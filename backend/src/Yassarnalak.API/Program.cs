@@ -6,7 +6,10 @@ using Yassarnalak.Application.Common.Models;
 
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Application.Services;
+using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Infrastructure.DependencyInjection;
+using Yassarnalak.Infrastructure.Persistence.Seed;
+using Yassarnalak.Infrastructure.Services.Development;
 using Yassarnalak.Infrastructure.Persistence.Seed;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +17,17 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
+builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddControllers();
+
+
+
+// Development-only stand-ins for services other members still have to deliver.
+// Real implementations registered anywhere take priority (TryAdd).
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddDevelopmentFakes();
+}
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddControllers();
 

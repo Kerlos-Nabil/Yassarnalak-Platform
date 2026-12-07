@@ -28,4 +28,6 @@ public class Child : ApplicationUser
     public Specialist? Specialist { get; set; }
 
     public LearningDifficulty LearningDifficulty { get; set; } = LearningDifficulty.Unknown;
+
+    public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
 }

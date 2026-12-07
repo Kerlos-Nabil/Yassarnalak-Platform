@@ -61,6 +61,9 @@ public class DoctorConfiguration : IEntityTypeConfiguration<Doctor>
             .HasColumnName("avg_rating")
             .HasPrecision(3, 2);
 
+        builder.Property(d => d.Price)
+            .HasPrecision(18, 2);
+
         builder.HasMany(d => d.Children)
             .WithOne(c => c.Doctor)
             .HasForeignKey(c => c.DoctorId)

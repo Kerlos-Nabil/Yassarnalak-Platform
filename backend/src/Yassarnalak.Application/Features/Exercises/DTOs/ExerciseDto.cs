@@ -20,6 +20,8 @@ public class ExerciseDto
 
     public string? AudioText { get; set; }
 
+    public string? AudioFileId { get; set; }
+
     public string? PrivateNote { get; set; }
 
     public ExerciseStatus Status { get; set; }

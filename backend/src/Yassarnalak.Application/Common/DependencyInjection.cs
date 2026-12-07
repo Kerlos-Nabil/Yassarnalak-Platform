@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Yassarnalak.Application.Features.Bookings;
+using Yassarnalak.Application.Features.Assignments;
 using Yassarnalak.Application.Features.Community;
 using Yassarnalak.Application.Features.Exercises;
 using Yassarnalak.Application.Interfaces;
@@ -19,6 +21,9 @@ public static class DependencyInjection
         services.AddScoped<IExerciseTemplateService, ExerciseTemplateService>();
         services.AddScoped<ICommunityQuestionService, CommunityQuestionService>();
         services.AddScoped<IExerciseService, ExerciseService>();
+        services.AddScoped<IDoctorDirectoryService, DoctorDirectoryService>();
+        services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IAssignmentService, AssignmentService>();
 
         return services;
     }

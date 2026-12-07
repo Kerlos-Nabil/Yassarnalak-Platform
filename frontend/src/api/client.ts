@@ -1,4 +1,5 @@
  
+ 
 const TOKEN_KEY = 'yassarnalak:token:v1';
 
 const API_BASE =
@@ -65,7 +66,13 @@ export async function apiRequest<T>(
 
   const headers = new Headers(customHeaders);
 
-  if (rest.body && !headers.has('Content-Type')) {
+  // Don't set JSON Content-Type for FormData.
+  // The browser will add multipart/form-data with the correct boundary.
+  if (
+    rest.body &&
+    !(rest.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  ) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -123,4 +130,3 @@ export async function apiRequest<T>(
 
   return parsed as T;
 }
-

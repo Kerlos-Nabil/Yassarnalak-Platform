@@ -1,10 +1,17 @@
+ 
 import React from 'react';
-import { CircleAlertIcon } from 'lucide-react';
+import { CircleAlertIcon, FileAudioIcon } from 'lucide-react';
+
 import { TemplatePicker } from './TemplatePicker';
 import { OptionsEditor } from './OptionsEditor';
 import { DifficultySelector } from './DifficultySelector';
-import { caseload } from '../../data/dashboard';
-import type { DifficultyLevel, DraftErrors, ExerciseDraft, TemplateId } from '../../types/studio';
+
+import type {
+  DifficultyLevel,
+  DraftErrors,
+  ExerciseDraft,
+  TemplateId,
+} from '../../types/studio';
 
 interface StudioFormProps {
   draft: ExerciseDraft;
@@ -17,60 +24,120 @@ interface StudioFormProps {
 }
 
 const inputClass =
-'h-12 w-full rounded-xl border bg-white px-4 text-base text-ink placeholder:text-ink-soft/70 transition-colors duration-200';
+  'h-12 w-full rounded-xl border bg-white px-4 text-base text-ink placeholder:text-ink-soft/70 transition-colors duration-200';
 
-function FieldError({ message }: {message?: string;}) {
+function FieldError({ message }: { message?: string }) {
   if (!message) return null;
+
   return (
     <p className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-error">
       <CircleAlertIcon className="h-4 w-4" aria-hidden="true" />
       {message}
-    </p>);
-
+    </p>
+  );
 }
 
-export function StudioForm({ draft, errors, onSelectTemplate, onUpdate, onUpdateOption, onAddOption, onRemoveOption }: StudioFormProps) {
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(0)} KB`;
+  }
+
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function StudioForm({
+  draft,
+  errors,
+  onSelectTemplate,
+  onUpdate,
+  onUpdateOption,
+  onAddOption,
+  onRemoveOption,
+}: StudioFormProps) {
   return (
     <form
-      onSubmit={(e) => e.preventDefault()}
+      onSubmit={(event) => event.preventDefault()}
       aria-label="نموذج إنشاء تمرين"
-      className="divide-y divide-line rounded-card border border-line bg-surface">
-      
+      className="divide-y divide-line rounded-card border border-line bg-surface"
+    >
       <div className="p-6">
         <h2 id="template-label" className="text-base font-bold text-ink">
           القالب
         </h2>
-        <p className="mb-4 text-sm text-ink-soft">اختيار قالب يملأ السؤال والخيارات بمثال يمكنك تعديله.</p>
-        <TemplatePicker value={draft.templateId} onChange={onSelectTemplate} />
+
+        <p className="mb-4 text-sm text-ink-soft">
+          اختيار قالب يملأ السؤال والخيارات بمثال يمكنك تعديله.
+        </p>
+
+        <TemplatePicker
+          value={draft.templateId}
+          onChange={onSelectTemplate}
+        />
       </div>
 
-      <div className="grid gap-5 p-6 md:grid-cols-[1fr_200px]">
+      <div className="p-6">
+        <label htmlFor="exercise-title" className="text-base font-bold text-ink">
+          عنوان التمرين
+        </label>
+
+        <input
+          id="exercise-title"
+          type="text"
+          maxLength={150}
+          value={draft.title}
+          onChange={(event) => onUpdate({ title: event.target.value })}
+          placeholder="مثال: التمييز بين الحروف المتشابهة"
+          aria-invalid={Boolean(errors.title)}
+          className={`${inputClass} mt-2 ${
+            errors.title ? 'border-error' : 'border-line'
+          }`}
+        />
+
+        <FieldError message={errors.title} />
+      </div>
+
+      <div className="grid gap-5 p-6 md:grid-cols-2">
         <div>
           <label htmlFor="question" className="text-base font-bold text-ink">
             نص السؤال
           </label>
+
           <input
             id="question"
             type="text"
+            maxLength={500}
             value={draft.question}
-            onChange={(e) => onUpdate({ question: e.target.value })}
+            onChange={(event) =>
+              onUpdate({ question: event.target.value })
+            }
             aria-invalid={Boolean(errors.question)}
-            className={`${inputClass} mt-2 ${errors.question ? 'border-error' : 'border-line'}`} />
-          
+            className={`${inputClass} mt-2 ${
+              errors.question ? 'border-error' : 'border-line'
+            }`}
+          />
+
           <FieldError message={errors.question} />
         </div>
+
         <div>
-          <label htmlFor="audio" className="text-base font-bold text-ink">
+          <label htmlFor="audio-text" className="text-base font-bold text-ink">
             الكلمة المسموعة
           </label>
+
           <input
-            id="audio"
+            id="audio-text"
             type="text"
+            maxLength={200}
             value={draft.audioText}
-            onChange={(e) => onUpdate({ audioText: e.target.value })}
+            onChange={(event) =>
+              onUpdate({ audioText: event.target.value })
+            }
             aria-invalid={Boolean(errors.audioText)}
-            className={`${inputClass} mt-2 ${errors.audioText ? 'border-error' : 'border-line'}`} />
-          
+            className={`${inputClass} mt-2 ${
+              errors.audioText ? 'border-error' : 'border-line'
+            }`}
+          />
+
           <FieldError message={errors.audioText} />
         </div>
       </div>
@@ -83,8 +150,8 @@ export function StudioForm({ draft, errors, onSelectTemplate, onUpdate, onUpdate
           onChangeText={onUpdateOption}
           onMarkCorrect={(id) => onUpdate({ correctId: id })}
           onAdd={onAddOption}
-          onRemove={onRemoveOption} />
-        
+          onRemove={onRemoveOption}
+        />
       </div>
 
       <div className="grid gap-5 p-6 md:grid-cols-2">
@@ -92,29 +159,67 @@ export function StudioForm({ draft, errors, onSelectTemplate, onUpdate, onUpdate
           <h2 id="difficulty-label" className="mb-2 text-base font-bold text-ink">
             مستوى الصعوبة
           </h2>
-          <DifficultySelector value={draft.difficulty} onChange={(level: DifficultyLevel) => onUpdate({ difficulty: level })} />
+
+          <DifficultySelector
+            value={draft.difficulty}
+            onChange={(level: DifficultyLevel) =>
+              onUpdate({ difficulty: level })
+            }
+          />
         </div>
+
         <div>
-          <label htmlFor="assignee" className="mb-2 block text-base font-bold text-ink">
-            تكليف إلى
+          <label
+            htmlFor="audio-file"
+            className="mb-2 block text-base font-bold text-ink"
+          >
+            الملف الصوتي
           </label>
-          <select
-            id="assignee"
-            value={draft.assigneeId}
-            onChange={(e) => onUpdate({ assigneeId: e.target.value })}
-            aria-invalid={Boolean(errors.assigneeId)}
-            className={`${inputClass} ${errors.assigneeId ? 'border-error' : 'border-line'}`}>
-            
-            <option value="">اختر طفلًا…</option>
-            {caseload.map((child) =>
-            <option key={child.id} value={child.id}>
-                {child.nickname} — {child.ageGroup}
-              </option>
-            )}
-          </select>
-          <FieldError message={errors.assigneeId} />
+
+          <label
+            htmlFor="audio-file"
+            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-line bg-white px-4 py-3 transition-colors hover:border-primary"
+          >
+            <FileAudioIcon
+              className="h-5 w-5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+
+            <span className="min-w-0 flex-1 text-sm text-ink-soft">
+              {draft.audioFile
+                ? draft.audioFile.name
+                : 'اختاري ملفًا صوتيًا من جهازك'}
+            </span>
+
+            <span className="shrink-0 text-sm font-semibold text-primary">
+              اختيار ملف
+            </span>
+          </label>
+
+          <input
+            id="audio-file"
+            type="file"
+            accept="audio/*"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              onUpdate({ audioFile: file });
+            }}
+          />
+
+          {draft.audioFile && (
+            <p className="mt-2 text-xs text-ink-soft">
+              حجم الملف: {formatFileSize(draft.audioFile.size)}
+            </p>
+          )}
+
+          <p className="mt-2 text-xs text-ink-soft">
+            الحد الأقصى لحجم الملف 6 ميجابايت.
+          </p>
+
+          <FieldError message={errors.audioFile} />
         </div>
       </div>
-    </form>);
-
+    </form>
+  );
 }

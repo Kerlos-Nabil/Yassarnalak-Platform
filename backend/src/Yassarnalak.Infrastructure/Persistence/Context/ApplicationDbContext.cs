@@ -32,6 +32,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     public DbSet<QuestionLike> QuestionLikes { get; set; } = null!;
 
+    public DbSet<Booking> Bookings { get; set; } = null!;
+
     public DbSet<Notification> Notifications { get; set; } = null!;
 
     public DbSet<AuditLogEntry> AuditLogEntries { get; set; } = null!;

@@ -11,4 +11,6 @@ public class Parent : ApplicationUser
     public ICollection<Question> Questions { get; set; } = new List<Question>();
 
     public ICollection<QuestionLike> QuestionLikes { get; set; } = new List<QuestionLike>();
+
+    public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
 }

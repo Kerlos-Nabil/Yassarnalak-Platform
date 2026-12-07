@@ -34,4 +34,6 @@ public class Doctor : ApplicationUser
 
     public string? SlotsJson { get; set; }
 
+    public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
+
 }

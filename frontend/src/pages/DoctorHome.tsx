@@ -1,31 +1,173 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { CalendarCheckIcon, CheckCircle2Icon, ClipboardListIcon, FileTextIcon, UserRoundCheckIcon, UsersIcon } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  CalendarCheckIcon,
+  CheckCircle2Icon,
+  ClipboardListIcon,
+  ClockIcon,
+  FileTextIcon,
+  PhoneIcon,
+  SettingsIcon,
+  UserRoundCheckIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
+import { inputClass } from '../components/signup/Field';
+import { Pagination } from '../components/community/Pagination';
 import { useAuth } from '../auth/AuthContext';
-import { usePlatform } from '../store/platform';
+import { bookingsApi } from '../api/bookings';
+import { doctorsApi } from '../api/doctors';
+import { ApiError } from '../api/client';
+import type { PagedResult } from '../types/community';
+import type {
+  BookingItem,
+  BookingStatus,
+  DoctorDashboardSummary,
+} from '../types/booking';
 import { conditionLabel } from '../data/conditions';
+import { usePlatform } from '../store/platform';
 import { ageText, longDate } from '../utils/dates';
 import { toArabicDigits } from '../utils/numbers';
 
 const card = 'rounded-card border border-line bg-surface p-6 shadow-soft';
+const dayOptions = [
+  { id: 0, label: 'الأحد' },
+  { id: 1, label: 'الإثنين' },
+  { id: 2, label: 'الثلاثاء' },
+  { id: 3, label: 'الأربعاء' },
+  { id: 4, label: 'الخميس' },
+  { id: 5, label: 'الجمعة' },
+  { id: 6, label: 'السبت' },
+];
 
 export function DoctorHome() {
   const { user } = useAuth();
-  const { bookings, cases } = usePlatform();
+  const { cases } = usePlatform();
+
+  const [summary, setSummary] = useState<DoctorDashboardSummary>({
+    upcomingCount: 0,
+    examinedCount: 0,
+    cancelledCount: 0,
+    totalCount: 0,
+  });
+  const [statusFilter, setStatusFilter] = useState<BookingStatus | ''>('confirmed');
+  const [dateFilter, setDateFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [bookingsPage, setBookingsPage] = useState<PagedResult<BookingItem> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  // Schedule settings panel
+  const [showSchedule, setShowSchedule] = useState(false);
+  const [workDays, setWorkDays] = useState<number[]>([0, 1, 2, 3, 4]);
+  const [slotsText, setSlotsText] = useState('4:00 م, 5:00 م, 6:00 م, 7:00 م');
+  const [price, setPrice] = useState('400');
+  const [clinicName, setClinicName] = useState('');
+  const [clinicAddress, setClinicAddress] = useState('');
+  const [bio, setBio] = useState('');
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [scheduleNotice, setScheduleNotice] = useState('');
+
+  const loadBookingsAndSummary = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [sum, list] = await Promise.all([
+        bookingsApi.getDoctorSummary(),
+        bookingsApi.getDoctorBookings(statusFilter, dateFilter, page, 12),
+      ]);
+      setSummary(sum);
+      setBookingsPage(list);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر تحميل الحجوزات.');
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter, dateFilter, page]);
+
+  useEffect(() => {
+    if (user?.role === 'doctor') {
+      loadBookingsAndSummary();
+    }
+  }, [user, loadBookingsAndSummary]);
+
+  useEffect(() => {
+    if (!showSchedule || user?.role !== 'doctor') return;
+    doctorsApi
+      .getMySchedule()
+      .then((doc) => {
+        setWorkDays(doc.workDays);
+        setSlotsText(doc.slots.join(', '));
+        setPrice(String(doc.price ?? 0));
+        setClinicName(doc.clinicName ?? '');
+        setClinicAddress(doc.clinicAddress ?? '');
+        setBio(doc.bio ?? '');
+      })
+      .catch(() => {
+        /* ignore */
+      });
+  }, [showSchedule, user]);
+
   if (!user) return null;
 
-  const mine = bookings.filter((b) => b.doctorId === user.id);
-  const upcoming = mine.filter((b) => b.status === 'confirmed').sort((a, b) => (a.date + a.slot).localeCompare(b.date + b.slot));
-  const myCases = cases.filter((c) => c.doctorId === user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const confirmed = myCases.filter((c) => c.confirmed).length;
+  const myCases = cases
+    .filter((c) => c.doctorId === user.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const handleMarkExamined = async (bookingId: string) => {
+    setUpdatingId(bookingId);
+    setError('');
+    try {
+      await bookingsApi.markExamined(bookingId);
+      await loadBookingsAndSummary();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر تحديث حالة الحجز.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const toggleDay = (dayId: number) => {
+    setWorkDays((prev) =>
+      prev.includes(dayId) ? prev.filter((d) => d !== dayId) : [...prev, dayId].sort()
+    );
+  };
+
+  const handleSaveSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSchedule(true);
+    setScheduleNotice('');
+    setError('');
+    try {
+      const parsedSlots = slotsText
+        .split(/[,،\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      await doctorsApi.updateMySchedule({
+        workDays,
+        slots: parsedSlots,
+        price: Number(price) || 0,
+        clinicName: clinicName.trim() || null,
+        clinicAddress: clinicAddress.trim() || null,
+        bio: bio.trim() || null,
+      });
+      setScheduleNotice('تم حفظ مواعيد العيادة بنجاح.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر حفظ مواعيد العيادة.');
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
 
   const stats = [
-  { icon: <CalendarCheckIcon className="h-6 w-6" aria-hidden="true" />, value: upcoming.length, label: 'حجوزات قادمة' },
-  { icon: <ClipboardListIcon className="h-6 w-6" aria-hidden="true" />, value: myCases.length, label: 'حالات تم الكشف عليها' },
-  { icon: <CheckCircle2Icon className="h-6 w-6" aria-hidden="true" />, value: confirmed, label: 'تشخيصات مؤكدة' }];
+    { icon: <CalendarCheckIcon className="h-6 w-6" aria-hidden="true" />, value: summary.upcomingCount, label: 'حجوزات قادمة' },
+    { icon: <ClipboardListIcon className="h-6 w-6" aria-hidden="true" />, value: summary.examinedCount, label: 'حالات تم الكشف عليها' },
+    { icon: <CheckCircle2Icon className="h-6 w-6" aria-hidden="true" />, value: summary.totalCount, label: 'إجمالي الحجوزات' },
+  ];
 
+  const bookings = bookingsPage?.items ?? [];
 
   return (
     <div className="min-h-screen w-full bg-cream">
@@ -34,47 +176,275 @@ export function DoctorHome() {
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-4xl font-bold text-ink">مرحبًا، د. {user.name.split(' ')[0]}</h1>
-            <p className="text-ink-soft">كل الحالات اللي كشفت عليها على المنصة في مكان واحد.</p>
+            <p className="text-ink-soft">تابع حجوزات عيادتك ومواعيد الكشف في مكان واحد.</p>
           </div>
-          <Button variant="secondary" to={`/doctors/${user.id}`}>شوف ملفك العام</Button>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setShowSchedule((v) => !v);
+                setScheduleNotice('');
+              }}
+            >
+              <SettingsIcon aria-hidden="true" />
+              {showSchedule ? 'إخفاء إعدادات المواعيد' : 'إدارة مواعيد العيادة'}
+            </Button>
+            <Button variant="secondary" to={`/doctors/${user.id}`}>شوف ملفك العام</Button>
+          </div>
         </header>
 
         <ul className="grid gap-4 sm:grid-cols-3">
-          {stats.map((s) =>
-          <li key={s.label} className={card}>
+          {stats.map((s) => (
+            <li key={s.label} className={card}>
               <span className="text-primary">{s.icon}</span>
               <p className="mt-2 text-5xl font-bold text-ink">{toArabicDigits(s.value)}</p>
               <p className="text-base text-ink-soft">{s.label}</p>
             </li>
-          )}
+          ))}
         </ul>
 
-        <section aria-labelledby="up-title" className={card}>
-          <h2 id="up-title" className="flex items-center gap-2 text-2xl font-bold text-ink"><UsersIcon className="h-6 w-6 text-primary" aria-hidden="true" />الحجوزات القادمة</h2>
-          {upcoming.length === 0 ?
-          <p className="mt-4 text-ink-soft">مفيش حجوزات قادمة. ملفك ظاهر للأهالي في صفحة الأطباء، وأي حجز هيظهر هنا.</p> :
-
-          <ul className="mt-4 divide-y divide-line">
-              {upcoming.map((b) =>
-            <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                  <div>
-                    <p className="text-lg font-bold text-ink">{b.childName} <span className="text-base font-normal text-ink-soft">({ageText(b.childBirth)})</span></p>
-                    <p className="text-ink-soft">ولي الأمر: {b.parentName}</p>
-                    <p className="text-ink-soft">{longDate(b.date)} — {b.slot}</p>
-                  </div>
-                  <Button variant="accent" to={`/doctor/case/${b.id}`}>ابدأ الكشف</Button>
-                </li>
+        {showSchedule && (
+          <section aria-labelledby="sched-title" className={card}>
+            <h2 id="sched-title" className="flex items-center gap-2 text-2xl font-bold text-ink">
+              <ClockIcon className="h-6 w-6 text-primary" aria-hidden="true" />
+              إعدادات مواعيد العيادة
+            </h2>
+            {scheduleNotice && (
+              <p role="status" className="mt-4 rounded-2xl bg-success-tint px-4 py-3 text-sm font-bold text-success-ink">
+                {scheduleNotice}
+              </p>
             )}
-            </ul>
-          }
+            <form onSubmit={handleSaveSchedule} className="mt-5 space-y-4">
+              <div>
+                <p className="mb-2 text-sm font-bold text-ink">أيام العمل</p>
+                <div className="flex flex-wrap gap-2">
+                  {dayOptions.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => toggleDay(d.id)}
+                      className={`min-h-[40px] rounded-full border-2 px-4 text-sm font-bold transition-colors ${
+                        workDays.includes(d.id)
+                          ? 'border-primary bg-primary text-white'
+                          : 'border-line bg-surface text-ink hover:border-primary'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="sch-slots" className="mb-1 block text-sm font-bold text-ink">المواعيد المتاحة (افصل بفاصلة)</label>
+                  <input
+                    id="sch-slots"
+                    className={inputClass}
+                    value={slotsText}
+                    onChange={(e) => setSlotsText(e.target.value)}
+                    placeholder="4:00 م, 5:00 م, 6:00 م"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sch-price" className="mb-1 block text-sm font-bold text-ink">سعر الكشف (ج.م)</label>
+                  <input
+                    id="sch-price"
+                    type="number"
+                    min={0}
+                    className={inputClass}
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sch-clinic" className="mb-1 block text-sm font-bold text-ink">اسم العيادة / المركز</label>
+                  <input
+                    id="sch-clinic"
+                    className={inputClass}
+                    value={clinicName}
+                    onChange={(e) => setClinicName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sch-addr" className="mb-1 block text-sm font-bold text-ink">عنوان العيادة</label>
+                  <input
+                    id="sch-addr"
+                    className={inputClass}
+                    value={clinicAddress}
+                    onChange={(e) => setClinicAddress(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="sch-bio" className="mb-1 block text-sm font-bold text-ink">نبذة تعريفية</label>
+                <textarea
+                  id="sch-bio"
+                  className={`${inputClass} min-h-[90px] py-2.5`}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <Button type="submit" variant="accent" disabled={savingSchedule}>
+                  {savingSchedule ? 'جاري الحفظ…' : 'حفظ المواعيد'}
+                </Button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {error && (
+          <p role="alert" className="rounded-2xl bg-error-tint px-4 py-3 text-sm font-semibold text-error">
+            {error}
+          </p>
+        )}
+
+        <section aria-labelledby="up-title" className={card}>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 id="up-title" className="flex items-center gap-2 text-2xl font-bold text-ink">
+              <UsersIcon className="h-6 w-6 text-primary" aria-hidden="true" />
+              حجوزات العيادة
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { key: 'confirmed', label: 'القادمة' },
+                  { key: 'examined', label: 'تم الكشف' },
+                  { key: 'cancelled', label: 'الملغاة' },
+                  { key: '', label: 'الكل' },
+                ] as { key: BookingStatus | ''; label: string }[]
+              ).map((tab) => (
+                <button
+                  key={tab.label}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(tab.key);
+                    setPage(1);
+                  }}
+                  className={`min-h-[40px] rounded-full px-4 text-sm font-bold transition-colors ${
+                    statusFilter === tab.key
+                      ? 'bg-primary text-white'
+                      : 'border border-line bg-surface text-ink hover:border-primary'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+              <input
+                type="date"
+                aria-label="تصفية بالتاريخ"
+                className={`${inputClass} !min-h-[40px] w-auto text-sm`}
+                value={dateFilter}
+                onChange={(e) => {
+                  setDateFilter(e.target.value);
+                  setPage(1);
+                }}
+              />
+              {dateFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDateFilter('');
+                    setPage(1);
+                  }}
+                  className="text-sm font-bold text-primary hover:underline"
+                >
+                  كل التواريخ
+                </button>
+              )}
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="mt-5 h-40 animate-pulse rounded-2xl bg-cream" />
+          ) : bookings.length === 0 ? (
+            <p className="mt-4 text-ink-soft">
+              مفيش حجوزات مطابقة للتصفية الحالية. ملفك ظاهر للأهالي في صفحة الأطباء، وأي حجز جديد هيظهر هنا.
+            </p>
+          ) : (
+            <>
+              <ul className="mt-4 divide-y divide-line">
+                {bookings.map((b) => (
+                  <li key={b.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-lg font-bold text-ink">
+                          {b.childName}{' '}
+                          <span className="text-base font-normal text-ink-soft">
+                            ({ageText(b.childBirthDate)})
+                          </span>
+                        </p>
+                        <span
+                          className={`rounded-full px-3 py-0.5 text-xs font-bold ${
+                            b.status === 'confirmed'
+                              ? 'bg-primary-light text-primary'
+                              : b.status === 'examined'
+                              ? 'bg-success-tint text-success-ink'
+                              : 'bg-error-tint text-error'
+                          }`}
+                        >
+                          {b.status === 'confirmed' ? 'مؤكد' : b.status === 'examined' ? 'تم الكشف' : 'ملغي'}
+                        </span>
+                      </div>
+                      <p className="text-ink-soft">
+                        ولي الأمر: <strong className="text-ink">{b.parentName}</strong>
+                        {b.parentPhone && (
+                          <span className="ms-3 inline-flex items-center gap-1 text-sm">
+                            <PhoneIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                            <span dir="ltr">{b.parentPhone}</span>
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-sm font-semibold text-primary">
+                        {longDate(b.date)} — {b.slot}
+                      </p>
+                      {b.notes && (
+                        <p className="text-sm text-ink-soft">ملاحظات: {b.notes}</p>
+                      )}
+                    </div>
+
+                    {b.status === 'confirmed' && (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={updatingId === b.id}
+                          onClick={() => handleMarkExamined(b.id)}
+                        >
+                          {updatingId === b.id ? 'جاري التحديث…' : 'تم الكشف'}
+                        </Button>
+                        <Button variant="accent" to={`/doctor/case/${b.id}`}>
+                          ابدأ الكشف
+                        </Button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {bookingsPage && (
+                <Pagination
+                  page={bookingsPage.page}
+                  totalPages={bookingsPage.totalPages}
+                  onPageChange={setPage}
+                />
+              )}
+            </>
+          )}
         </section>
 
         <section aria-labelledby="cases-title" className={card}>
-          <h2 id="cases-title" className="flex items-center gap-2 text-2xl font-bold text-ink"><FileTextIcon className="h-6 w-6 text-primary" aria-hidden="true" />حالاتي</h2>
-          {myCases.length === 0 ?
-          <p className="mt-4 text-ink-soft">لسه ما كشفتش على حالات. بعد الكشف وتأكيد التشخيص هتظهر هنا.</p> :
-
-          <div className="mt-4 overflow-x-auto">
+          <h2 id="cases-title" className="flex items-center gap-2 text-2xl font-bold text-ink">
+            <FileTextIcon className="h-6 w-6 text-primary" aria-hidden="true" />
+            سجل التشخيصات
+          </h2>
+          {myCases.length === 0 ? (
+            <p className="mt-4 text-ink-soft">لسه ما سجلتش تشخيصات. بعد الكشف وتأكيد التشخيص هتظهر هنا.</p>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[640px] text-start">
                 <thead>
                   <tr className="border-b border-line text-sm text-ink-soft">
@@ -86,158 +456,38 @@ export function DoctorHome() {
                   </tr>
                 </thead>
                 <tbody>
-                  {myCases.map((c) =>
-                <tr key={c.id} className="border-b border-line/60 last:border-0">
-                      <td className="py-3 pe-4 font-bold text-ink">{c.childName}<span className="block text-sm font-normal text-ink-soft">{ageText(c.childBirth)}</span></td>
+                  {myCases.map((c) => (
+                    <tr key={c.id} className="border-b border-line/60 last:border-0">
+                      <td className="py-3 pe-4 font-bold text-ink">
+                        {c.childName}
+                        <span className="block text-sm font-normal text-ink-soft">{ageText(c.childBirth)}</span>
+                      </td>
                       <td className="py-3 pe-4 text-ink-soft">{longDate(c.createdAt.slice(0, 10))}</td>
                       <td className="py-3 pe-4">
-                        {c.confirmed ?
-                    <span className="rounded-full bg-success-tint px-3 py-1 text-sm font-bold text-success-ink">{conditionLabel(c.condition)}</span> :
-                    <span className="rounded-full bg-cream px-3 py-1 text-sm font-bold text-ink-soft">لم يتأكد التشخيص</span>}
+                        {c.confirmed ? (
+                          <span className="rounded-full bg-success-tint px-3 py-1 text-sm font-bold text-success-ink">
+                            {conditionLabel(c.condition)}
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-cream px-3 py-1 text-sm font-bold text-ink-soft">
+                            لم يتأكد التشخيص
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 pe-4 text-ink-soft">{c.specialistName ?? '—'}</td>
                       <td className="py-3 text-ink-soft">{c.prescription ? c.prescription.name : '—'}</td>
                     </tr>
-                )}
+                  ))}
                 </tbody>
               </table>
             </div>
-          }
-          <p className="mt-4 flex items-center gap-2 text-sm text-ink-soft"><UserRoundCheckIcon className="h-5 w-5 text-primary" aria-hidden="true" />بعد تأكيد التشخيص، الطفل بيتحوّل للمتخصص اللي اخترته، وبتظهر الروشتة في بروفايل ولي الأمر.</p>
+          )}
+          <p className="mt-4 flex items-center gap-2 text-sm text-ink-soft">
+            <UserRoundCheckIcon className="h-5 w-5 text-primary" aria-hidden="true" />
+            بعد تأكيد التشخيص، الطفل بيتحوّل للمتخصص اللي اخترته، وبتظهر الروشتة في بروفايل ولي الأمر.
+          </p>
         </section>
       </main>
-    </div>);
-
+    </div>
+  );
 }
-// import React from 'react';
-// import { Link } from 'react-router-dom';
-// import { CalendarCheckIcon, CheckCircle2Icon, ClipboardListIcon, FileTextIcon, UserRoundCheckIcon, UsersIcon } from 'lucide-react';
-// import { AccountHeader } from '../components/account/AccountHeader';
-// import { Button } from '../components/ui/Button';
-// import { useAuth } from '../auth/AuthContext';
-// import { usePlatform } from '../store/platform';
-// import { conditionLabel } from '../data/conditions';
-// import { ageText, longDate } from '../utils/dates';
-// import { toArabicDigits } from '../utils/numbers';
-
-// // استخدام خلفية بيضاء ناعمة مع حدود خفيفة وظل هادئ لتقليل الإجهاد البصري
-// const card = 'rounded-2xl border border-slate-200/80 bg-white/90 p-6 shadow-sm backdrop-blur-sm transition-all';
-
-// export function DoctorHome() {
-//   const { user } = useAuth();
-//   const { bookings, cases } = usePlatform();
-//   if (!user) return null;
-
-//   const mine = bookings.filter((b) => b.doctorId === user.id);
-//   const upcoming = mine.filter((b) => b.status === 'confirmed').sort((a, b) => (a.date + a.slot).localeCompare(b.date + b.slot));
-//   const myCases = cases.filter((c) => c.doctorId === user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-//   const confirmed = myCases.filter((c) => c.confirmed).length;
-
-//   const stats = [
-//     { icon: <CalendarCheckIcon className="h-6 w-6" aria-hidden="true" />, value: upcoming.length, label: 'حجوزات قادمة' },
-//     { icon: <ClipboardListIcon className="h-6 w-6" aria-hidden="true" />, value: myCases.length, label: 'حالات تم الكشف عليها' },
-//     { icon: <CheckCircle2Icon className="h-6 w-6" aria-hidden="true" />, value: confirmed, label: 'تشخيصات مؤكدة' },
-//   ];
-
-//   return (
-//     <div className="min-h-screen w-full bg-slate-50/60 text-slate-800 antialiased">
-//       <AccountHeader />
-//       <main className="mx-auto max-w-[1100px] space-y-6 px-6 py-10">
-//         <header className="flex flex-wrap items-end justify-between gap-3">
-//           <div>
-//             <h1 className="text-3xl font-bold text-slate-800 sm:text-4xl">مرحبًا، د. {user.name.split(' ')[0]}</h1>
-//             <p className="mt-1 text-slate-500">كل الحالات اللي كشفت عليها على المنصة في مكان واحد.</p>
-//           </div>
-//           <Button variant="secondary" to={`/doctors/${user.id}`}>شوف ملفك العام</Button>
-//         </header>
-
-//         <ul className="grid gap-4 sm:grid-cols-3">
-//           {stats.map((s) => (
-//             <li key={s.label} className={card}>
-//               <span className="inline-flex rounded-xl bg-teal-50 p-2.5 text-teal-600 dark:bg-teal-950/30">{s.icon}</span>
-//               <p className="mt-3 text-4xl font-bold text-slate-800">{toArabicDigits(s.value)}</p>
-//               <p className="mt-1 text-sm font-medium text-slate-500">{s.label}</p>
-//             </li>
-//           ))}
-//         </ul>
-
-//         <section aria-labelledby="up-title" className={card}>
-//           <h2 id="up-title" className="flex items-center gap-2.5 text-xl font-bold text-slate-800">
-//             <UsersIcon className="h-6 w-6 text-teal-600" aria-hidden="true" />
-//             الحجوزات القادمة
-//           </h2>
-//           {upcoming.length === 0 ? (
-//             <p className="mt-4 text-slate-500 font-normal">مفيش حجوزات قادمة. ملفك ظاهر للأهالي في صفحة الأطباء، وأي حجز هيظهر هنا.</p>
-//           ) : (
-//             <ul className="mt-4 divide-y divide-slate-100">
-//               {upcoming.map((b) => (
-//                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-//                   <div>
-//                     <p className="text-base font-bold text-slate-800">
-//                       {b.childName} <span className="text-sm font-normal text-slate-500">({ageText(b.childBirth)})</span>
-//                     </p>
-//                     <p className="text-sm text-slate-500">ولي الأمر: {b.parentName}</p>
-//                     <p className="text-sm text-slate-400">{longDate(b.date)} — {b.slot}</p>
-//                   </div>
-//                   <Button variant="accent" to={`/doctor/case/${b.id}`}>ابدأ الكشف</Button>
-//                 </li>
-//               ))}
-//             </ul>
-//           )}
-//         </section>
-
-//         <section aria-labelledby="cases-title" className={card}>
-//           <h2 id="cases-title" className="flex items-center gap-2.5 text-xl font-bold text-slate-800">
-//             <FileTextIcon className="h-6 w-6 text-teal-600" aria-hidden="true" />
-//             حالاتي
-//           </h2>
-//           {myCases.length === 0 ? (
-//             <p className="mt-4 text-slate-500 font-normal">لسه ما كشفتش على حالات. بعد الكشف وتأكيد التشخيص هتظهر هنا.</p>
-//           ) : (
-//             <div className="mt-4 overflow-x-auto">
-//               <table className="w-full min-w-[640px] text-start">
-//                 <thead>
-//                   <tr className="border-b border-slate-100 text-xs font-semibold text-slate-400">
-//                     <th scope="col" className="py-2.5 pe-4 text-start">الطفل</th>
-//                     <th scope="col" className="py-2.5 pe-4 text-start">التاريخ</th>
-//                     <th scope="col" className="py-2.5 pe-4 text-start">التشخيص</th>
-//                     <th scope="col" className="py-2.5 pe-4 text-start">المتخصص المتابع</th>
-//                     <th scope="col" className="py-2.5 text-start">الروشتة</th>
-//                   </tr>
-//                 </thead>
-//                 <tbody className="divide-y divide-slate-100/80 text-sm">
-//                   {myCases.map((c) => (
-//                     <tr key={c.id} className="transition-colors hover:bg-slate-50/50">
-//                       <td className="py-3.5 pe-4 font-semibold text-slate-800">
-//                         {c.childName}
-//                         <span className="block text-xs font-normal text-slate-400">{ageText(c.childBirth)}</span>
-//                       </td>
-//                       <td className="py-3.5 pe-4 text-slate-500">{longDate(c.createdAt.slice(0, 10))}</td>
-//                       <td className="py-3.5 pe-4">
-//                         {c.confirmed ? (
-//                           <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200/60">
-//                             {conditionLabel(c.condition)}
-//                           </span>
-//                         ) : (
-//                           <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-0.5 text-xs font-medium text-slate-500">
-//                             لم يتأكد التشخيص
-//                           </span>
-//                         )}
-//                       </td>
-//                       <td className="py-3.5 pe-4 text-slate-500">{c.specialistName ?? '—'}</td>
-//                       <td className="py-3.5 text-slate-500">{c.prescription ? c.prescription.name : '—'}</td>
-//                     </tr>
-//                   ))}
-//                 </tbody>
-//               </table>
-//             </div>
-//           )}
-//           <p className="mt-5 flex items-center gap-2 text-xs text-slate-500">
-//             <UserRoundCheckIcon className="h-4 w-4 shrink-0 text-teal-600" aria-hidden="true" />
-//             بعد تأكيد التشخيص، الطفل بيتحوّل للمتخصص اللي اخترته، وبتظهر الروشتة في بروفايل ولي الأمر.
-//           </p>
-//         </section>
-//       </main>
-//     </div>
-//   );
-// }

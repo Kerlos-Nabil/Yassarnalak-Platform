@@ -35,7 +35,6 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<Booking> Bookings { get; set; } = null!;
 
     public DbSet<AuditLogEntry> AuditLogEntries { get; set; } = null!;
-
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

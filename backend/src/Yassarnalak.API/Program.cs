@@ -2,8 +2,11 @@ using Microsoft.AspNetCore.Mvc;
 using Yassarnalak.API.Extensions;
 using Yassarnalak.API.Middleware;
 using Yassarnalak.Application.Common;
+using Yassarnalak.Application.Interfaces;
+using Yassarnalak.Application.Services;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Infrastructure.DependencyInjection;
+using Yassarnalak.Infrastructure.Seeders;
 using Yassarnalak.Infrastructure.Persistence.Seed;
 using Yassarnalak.Infrastructure.Services.Development;
 
@@ -12,6 +15,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
+builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddControllers();
+
+
 
 // Development-only stand-ins for services other members still have to deliver.
 // Real implementations registered anywhere take priority (TryAdd).
@@ -58,6 +65,8 @@ builder.Services.AddControllers()
 builder.Services.AddSwaggerServices();
 
 var app = builder.Build();
+
+await AdminSeeder.SeedAdminAsync(app.Services);
 
 // Configure the HTTP request pipeline.
 app.UseMiddleware<GlobalExceptionMiddleware>();

@@ -1,16 +1,16 @@
-using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Interfaces;
 using Yassarnalak.Infrastructure.Persistence.Context;
 using Yassarnalak.Infrastructure.Repositories;
 using Yassarnalak.Infrastructure.Services;
-
 namespace Yassarnalak.Infrastructure.DependencyInjection;
 
 public static class DependencyInjection
@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
 
+        services.AddScoped<IAuditLogger, AuditLogger>();
         var jwtSecret = configuration["Jwt:SecretKey"];
         if (!string.IsNullOrWhiteSpace(jwtSecret))
         {

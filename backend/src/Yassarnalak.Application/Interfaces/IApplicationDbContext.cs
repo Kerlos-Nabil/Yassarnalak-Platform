@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Domain.Entities;
 
@@ -29,6 +30,13 @@ public interface IApplicationDbContext
 
     DbSet<Booking> Bookings { get; }
 
+    DbSet<IdentityUserRole<string>> UserRoles { get; }
+    DbSet<IdentityRole> Roles { get; }
+
+    DbSet<AuditLogEntry> AuditLogEntries { get; }
+   
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+
 }
 

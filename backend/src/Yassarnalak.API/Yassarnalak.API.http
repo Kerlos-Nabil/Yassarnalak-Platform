@@ -187,3 +187,10 @@ Authorization: Bearer {{token}}
 
 ### #73 No token must be 401
 GET {{host}}/api/notifications
+
+### #74 Unread count for the logged-in user
+GET {{host}}/api/notifications/unread-count
+Authorization: Bearer {{token}}
+
+### #74 No token must be 401
+GET {{host}}/api/notifications/unread-count

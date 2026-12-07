@@ -29,3 +29,8 @@ public class NotificationListQuery
 
     public int PageSize { get; set; } = 12;
 }
+
+public class UnreadCountDto
+{
+    public int Count { get; set; }
+}

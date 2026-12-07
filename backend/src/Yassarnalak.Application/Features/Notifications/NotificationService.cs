@@ -68,6 +68,15 @@ public class NotificationService : INotificationService
         return PagedResult<NotificationDto>.Create(items, page, pageSize, totalCount);
     }
 
+    // #74
+    public async Task<UnreadCountDto> GetUnreadCountAsync(string userId, CancellationToken ct = default)
+    {
+        // The same ownership boundary as the list: only the caller's rows, only unread ones.
+        var count = await OwnedBy(userId).CountAsync(n => !n.IsRead, ct);
+
+        return new UnreadCountDto { Count = count };
+    }
+
     // Ownership filter shared by every notification method. Users only ever see their own rows.
     private IQueryable<Notification> OwnedBy(string userId) =>
         _db.Notifications.Where(n => n.UserId == userId);

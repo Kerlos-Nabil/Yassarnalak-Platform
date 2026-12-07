@@ -34,4 +34,13 @@ public class NotificationsController : ControllerBase
 
         return Ok(ApiResponse<PagedResult<NotificationDto>>.Ok(result));
     }
+
+    // #74
+    [HttpGet("unread-count")]
+    public async Task<IActionResult> UnreadCount(CancellationToken ct)
+    {
+        var result = await _notificationService.GetUnreadCountAsync(CurrentUserId, ct);
+
+        return Ok(ApiResponse<UnreadCountDto>.Ok(result));
+    }
 }

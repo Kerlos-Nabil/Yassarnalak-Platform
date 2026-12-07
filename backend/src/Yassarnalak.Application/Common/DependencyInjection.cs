@@ -3,6 +3,7 @@ using Yassarnalak.Application.Features.Bookings;
 using Yassarnalak.Application.Features.Assignments;
 using Yassarnalak.Application.Features.Community;
 using Yassarnalak.Application.Features.Exercises;
+using Yassarnalak.Application.Features.Notifications;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Application.Services;
 
@@ -24,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IDoctorDirectoryService, DoctorDirectoryService>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IAssignmentService, AssignmentService>();
+        services.AddScoped<INotificationService, NotificationService>();
 
         return services;
     }

@@ -168,3 +168,55 @@ Content-Type: application/json
   "templateId": "listen-choose",
   "title": "Malformed"
 }
+
+### #73 List my notifications (default page 1, page size 12)
+GET {{host}}/api/notifications
+Authorization: Bearer {{token}}
+
+### #73 Unread only, second page, five per page
+GET {{host}}/api/notifications?unreadOnly=true&page=2&pageSize=5
+Authorization: Bearer {{token}}
+
+### #73 Page size is clamped to 50
+GET {{host}}/api/notifications?pageSize=100
+Authorization: Bearer {{token}}
+
+### #73 Page zero is clamped to 1
+GET {{host}}/api/notifications?page=0
+Authorization: Bearer {{token}}
+
+### #73 No token must be 401
+GET {{host}}/api/notifications
+
+### #74 Unread count for the logged-in user
+GET {{host}}/api/notifications/unread-count
+Authorization: Bearer {{token}}
+
+### #74 No token must be 401
+GET {{host}}/api/notifications/unread-count
+
+### #75 Mark one notification as read (replace the id)
+POST {{host}}/api/notifications/PASTE_NOTIFICATION_ID_HERE/read
+Authorization: Bearer {{token}}
+
+### #75 Unknown id must be 404
+POST {{host}}/api/notifications/00000000-0000-0000-0000-000000000000/read
+Authorization: Bearer {{token}}
+
+### #75 Malformed id must be 404 (route constraint)
+POST {{host}}/api/notifications/not-a-guid/read
+Authorization: Bearer {{token}}
+
+### #75 No token must be 401
+POST {{host}}/api/notifications/00000000-0000-0000-0000-000000000000/read
+
+### #76 Mark all my notifications as read
+POST {{host}}/api/notifications/read-all
+Authorization: Bearer {{token}}
+
+### #76 Second call is idempotent and returns updated: 0
+POST {{host}}/api/notifications/read-all
+Authorization: Bearer {{token}}
+
+### #76 No token must be 401
+POST {{host}}/api/notifications/read-all

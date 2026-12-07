@@ -1,7 +1,23 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+ 
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
 import type { Role } from '../data/signup';
 import { normalizeEmail } from './validators';
-import { ApiError, apiRequest, getAuthToken, setAuthToken } from '../api/client';
+
+import {
+  ApiError,
+  getAuthToken,
+  setAuthToken,
+} from '../api/client';
+
+import { authApi } from '../api/auth';
 
 const USERS_KEY = 'yassarnalak:users:v1';
 const SESSION_KEY = 'yassarnalak:session:v1';
@@ -33,28 +49,6 @@ export interface User {
   createdAt: string;
 }
 
-interface AuthResponseDto {
-  userId: string;
-  fullName: string;
-  email: string;
-  role: string;
-  token: string;
-  expiresAt: string;
-}
-
-interface UserProfileDto {
-  userId: string;
-  fullName: string;
-  email: string;
-  phoneNumber?: string | null;
-  governorate?: string | null;
-  area?: string | null;
-  status: string;
-  verificationStatus?: string | null;
-  role: string;
-  createdAt: string;
-}
-
 export interface RegisterInput {
   role: Role;
   name: string;
@@ -63,18 +57,21 @@ export interface RegisterInput {
   password: string;
   governorate: string;
   area: string;
+  address?: string;
+  relationType?: string;
   child?: ChildInfo;
   pro?: ProInfo;
 }
 
-type Result = { ok: true; user: User } | { ok: false; error: string };
+type Result =
+  | { ok: true; user: User }
+  | { ok: false; error: string };
 
 interface AuthValue {
   user: User | null;
   register: (input: RegisterInput) => Promise<Result>;
   login: (email: string, password: string) => Promise<Result>;
-  logout: () => void;
-  /** demo only: kept for PendingReview prototype screen compatibility */
+  logout: () => Promise<void>;
   approveDemo: () => void;
 }
 
@@ -82,30 +79,52 @@ const AuthContext = createContext<AuthValue | null>(null);
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
+
+  if (!ctx) {
+    throw new Error('useAuth must be used inside <AuthProvider>');
+  }
+
   return ctx;
 }
 
 export function homePathFor(user: User | null): string {
   if (!user) return '/login';
+
   if (user.role === 'parent') return '/profile';
+
   if (user.status !== 'approved') return '/pending';
+
   return user.role === 'doctor' ? '/doctor' : '/dashboard';
 }
 
 function mapRole(rawRole: string): Role {
   const lower = rawRole.toLowerCase();
+
   if (lower === 'doctor') return 'doctor';
   if (lower === 'specialist') return 'specialist';
+
   return 'parent';
 }
 
-function mapProfileToUser(profile: UserProfileDto, extras?: Partial<User>): User {
+function mapProfileToUser(
+  profile: Awaited<ReturnType<typeof authApi.getMe>>,
+  extras?: Partial<User>
+): User {
   const role = mapRole(profile.role);
+
   let status: User['status'] = 'active';
+
   if (role !== 'parent') {
-    const ver = (profile.verificationStatus ?? 'pending').toLowerCase();
-    status = ver === 'approved' ? 'approved' : ver === 'rejected' ? 'rejected' : 'pending';
+    const ver = (
+      profile.verificationStatus ?? 'pending'
+    ).toLowerCase();
+
+    status =
+      ver === 'approved'
+        ? 'approved'
+        : ver === 'rejected'
+          ? 'rejected'
+          : 'pending';
   }
 
   return {
@@ -138,179 +157,293 @@ function saveSessionUser(user: User | null): void {
 function loadCachedUser(): User | null {
   try {
     const token = getAuthToken();
+
     if (!token) return null;
+
     const raw = localStorage.getItem(SESSION_KEY);
+
     if (!raw) return null;
+
     const parsed = JSON.parse(raw) as User;
-    return parsed && parsed.id && parsed.role ? parsed : null;
+
+    return parsed && parsed.id && parsed.role
+      ? parsed
+      : null;
   } catch {
     return null;
   }
 }
 
-/** Approved doctors / specialists cached locally (used by the directory fallback). */
+/** Approved doctors / specialists cached locally */
 export function listApprovedProfessionals(): User[] {
   try {
-    const users = JSON.parse(localStorage.getItem(USERS_KEY) ?? '[]') as User[];
-    return users.filter((u) => u.role !== 'parent' && u.status === 'approved');
+    const users = JSON.parse(
+      localStorage.getItem(USERS_KEY) ?? '[]'
+    ) as User[];
+
+    return users.filter(
+      (u) => u.role !== 'parent' && u.status === 'approved'
+    );
   } catch {
     return [];
   }
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const [user, setUser] = useState<User | null>(loadCachedUser);
 
-  const syncProfileFromToken = useCallback(async (extras?: Partial<User>): Promise<User> => {
-    const profile = await apiRequest<UserProfileDto>('/api/auth/me');
-    const mapped = mapProfileToUser(profile, extras);
-    saveSessionUser(mapped);
-    setUser(mapped);
-    return mapped;
-  }, []);
-
-  useEffect(() => {
-    const token = getAuthToken();
-    if (!token) return;
-    syncProfileFromToken().catch((err) => {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
-        setAuthToken(null);
-        saveSessionUser(null);
-        setUser(null);
-      }
-    });
-  }, [syncProfileFromToken]);
-
-  const login = useCallback(
-    async (emailRaw: string, password: string): Promise<Result> => {
-      try {
-        const email = normalizeEmail(emailRaw);
-        const authRes = await apiRequest<AuthResponseDto>('/api/auth/login', {
-          method: 'POST',
-          auth: false,
-          body: JSON.stringify({ emailOrUserName: email, password }),
-        });
-
-        const normalizedRole = authRes.role.toLowerCase();
-        if (normalizedRole === 'child') {
-          return { ok: false, error: 'حسابات الأطفال تستخدم صفحة التمارين الخاصة بالطفل.' };
-        }
-
-        setAuthToken(authRes.token);
-        const loggedInUser = await syncProfileFromToken();
-        return { ok: true, user: loggedInUser };
-      } catch (err) {
-        setAuthToken(null);
-        if (err instanceof ApiError) {
-          if (err.status === 401) {
-            return { ok: false, error: 'الإيميل أو كلمة المرور غير صحيحة.' };
-          }
-          return { ok: false, error: err.message };
-        }
-        return { ok: false, error: 'تعذر الاتصال بالسيرفر. حاول مرة أخرى.' };
-      }
-    },
-    [syncProfileFromToken]
-  );
-
-  const register = useCallback(
-    async (input: RegisterInput): Promise<Result> => {
-      try {
-        const email = normalizeEmail(input.email);
-        const fullName = input.name.trim().replace(/\s+/g, ' ');
-        const phoneNumber = input.phone.trim();
-
-        if (input.role === 'parent') {
-          await apiRequest('/api/auth/register/parent', {
-            method: 'POST',
-            auth: false,
-            body: JSON.stringify({
-              fullName,
-              email,
-              password: input.password,
-              phoneNumber,
-              governorate: input.governorate,
-              area: input.area,
-            }),
-          });
-        } else if (input.role === 'doctor') {
-          await apiRequest('/api/auth/register/doctor', {
-            method: 'POST',
-            auth: false,
-            body: JSON.stringify({
-              fullName,
-              email,
-              password: input.password,
-              phoneNumber,
-              governorate: input.governorate,
-              area: input.area,
-              specialty: input.pro?.specialty || 'طب أطفال',
-              clinicName: input.pro?.workplace || null,
-            }),
-          });
-        } else {
-          await apiRequest('/api/auth/register/specialist', {
-            method: 'POST',
-            auth: false,
-            body: JSON.stringify({
-              fullName,
-              email,
-              password: input.password,
-              phoneNumber,
-              governorate: input.governorate,
-              area: input.area,
-              specialization: input.pro?.specialty || 'أخصائي صعوبات تعلم',
-            }),
-          });
-        }
-
-        const authRes = await apiRequest<AuthResponseDto>('/api/auth/login', {
-          method: 'POST',
-          auth: false,
-          body: JSON.stringify({ emailOrUserName: email, password: input.password }),
-        });
-
-        setAuthToken(authRes.token);
-        const registeredUser = await syncProfileFromToken({
-          child: input.child,
-          pro: input.pro,
-        });
-        return { ok: true, user: registeredUser };
-      } catch (err) {
-        if (err instanceof ApiError) {
-          return { ok: false, error: err.message };
-        }
-        return { ok: false, error: 'تعذر إنشاء الحساب. حاول مرة أخرى.' };
-      }
-    },
-    [syncProfileFromToken]
-  );
-
-  const logout = useCallback(() => {
-    const token = getAuthToken();
-    if (token) {
-      apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => {
-        /* ignore network errors on logout */
-      });
-    }
+  // Clear authentication data
+  const clearSession = useCallback(() => {
     setAuthToken(null);
     saveSessionUser(null);
     setUser(null);
   }, []);
 
+  // Get current user profile using saved token
+  const syncProfileFromToken = useCallback(
+    async (extras?: Partial<User>): Promise<User> => {
+      const profile = await authApi.getMe();
+
+      // Preserve locally cached information not returned by the API
+      const cachedUser = loadCachedUser();
+
+      const mapped = mapProfileToUser(profile, {
+        child: extras?.child ?? cachedUser?.child,
+        pro: extras?.pro ?? cachedUser?.pro,
+      });
+
+      saveSessionUser(mapped);
+      setUser(mapped);
+
+      return mapped;
+    },
+    []
+  );
+
+  // Check saved token when application starts
+  useEffect(() => {
+    const token = getAuthToken();
+
+    if (!token) {
+      setUser(null);
+      return;
+    }
+
+    syncProfileFromToken().catch((err) => {
+      if (
+        err instanceof ApiError &&
+        (err.status === 401 || err.status === 404)
+      ) {
+        clearSession();
+      }
+    });
+  }, [syncProfileFromToken, clearSession]);
+
+  // Login
+  const login = useCallback(
+    async (
+      emailRaw: string,
+      password: string
+    ): Promise<Result> => {
+      try {
+        const email = normalizeEmail(emailRaw);
+
+        // Login saves the token inside authApi.login
+        const authRes = await authApi.login(email, password);
+
+        const normalizedRole = authRes.role.toLowerCase();
+
+        if (normalizedRole === 'child') {
+          clearSession();
+
+          return {
+            ok: false,
+            error: 'حسابات الأطفال تستخدم صفحة التمارين الخاصة بالطفل.',
+          };
+        }
+
+        // Get current user using the saved token
+        const loggedInUser = await syncProfileFromToken();
+
+        return {
+          ok: true,
+          user: loggedInUser,
+        };
+      } catch (err) {
+        clearSession();
+
+        if (err instanceof ApiError) {
+          if (err.status === 401) {
+            return {
+              ok: false,
+              error: 'الإيميل أو كلمة المرور غير صحيحة.',
+            };
+          }
+
+          return {
+            ok: false,
+            error: err.message,
+          };
+        }
+
+        return {
+          ok: false,
+          error: 'تعذر الاتصال بالسيرفر. حاول مرة أخرى.',
+        };
+      }
+    },
+    [syncProfileFromToken, clearSession]
+  );
+
+  // Register
+  const register = useCallback(
+    async (input: RegisterInput): Promise<Result> => {
+      try {
+        const email = normalizeEmail(input.email);
+
+        const fullName = input.name.trim().replace(/\s+/g, ' ');
+        const phoneNumber = input.phone.trim();
+
+        if (input.role === 'parent') {
+          await authApi.registerParent({
+            fullName,
+            email,
+            password: input.password,
+            phoneNumber,
+            governorate: input.governorate,
+            area: input.area,
+            address: input.address?.trim() || null,
+            relationType: input.relationType?.trim() || null,
+          });
+        } else if (input.role === 'doctor') {
+          await authApi.registerDoctor({
+            fullName,
+            email,
+            password: input.password,
+            phoneNumber,
+            governorate: input.governorate,
+            area: input.area,
+            specialty: input.pro?.specialty?.trim() || '',
+            clinicName: input.pro?.workplace?.trim() || null,
+          });
+        } else {
+          await authApi.registerSpecialist({
+            fullName,
+            email,
+            password: input.password,
+            phoneNumber,
+            governorate: input.governorate,
+            area: input.area,
+            specialization:
+              input.pro?.specialty || 'أخصائي صعوبات تعلم',
+          });
+
+          // Specialist account is pending review.
+          // Do not login or call protected endpoints before approval.
+          clearSession();
+
+          const pendingUser: User = {
+            id: '',
+            role: 'specialist',
+            name: fullName,
+            email,
+            phone: phoneNumber,
+            governorate: input.governorate,
+            area: input.area,
+            status: 'pending',
+            pro: input.pro,
+            createdAt: new Date().toISOString(),
+          };
+
+          return {
+            ok: true,
+            user: pendingUser,
+          };
+        }
+
+        // Keep existing behavior for parents and doctors.
+        await authApi.login(email, input.password);
+
+        const registeredUser = await syncProfileFromToken({
+          child: input.child,
+          pro: input.pro,
+        });
+
+        return {
+          ok: true,
+          user: registeredUser,
+        };
+      } catch (err) {
+        clearSession();
+
+        if (err instanceof ApiError) {
+          return {
+            ok: false,
+            error: err.message,
+          };
+        }
+
+        return {
+          ok: false,
+          error: 'تعذر إنشاء الحساب. حاول مرة أخرى.',
+        };
+      }
+    },
+    [syncProfileFromToken, clearSession]
+  );
+
+  // Logout
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Ignore network errors on logout
+    } finally {
+      clearSession();
+    }
+  }, [clearSession]);
+
+  // Demo approval for prototype screen compatibility
   const approveDemo = useCallback(() => {
     setUser((current) => {
-      if (!current || current.role === 'parent') return current;
-      const updated: User = { ...current, status: 'approved' };
+      if (!current || current.role === 'parent') {
+        return current;
+      }
+
+      const updated: User = {
+        ...current,
+        status: 'approved',
+      };
+
       saveSessionUser(updated);
+
       return updated;
     });
   }, []);
 
   const value = useMemo(
-    () => ({ user, register, login, logout, approveDemo }),
+    () => ({
+      user,
+      register,
+      login,
+      logout,
+      approveDemo,
+    }),
     [user, register, login, logout, approveDemo]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
+
+ 
+  
+ 
+ 

@@ -1,0 +1,97 @@
+
+import { apiRequest } from './client';
+
+export interface ChildDto {
+  id: string;
+  name: string;
+  birthDate: string;
+  ageText: string;
+  gender: string;
+  learningDifficulty: number;
+  isActive: boolean;
+  username: string;
+  avatar: string | null;
+}
+
+export interface CreateChildDto {
+  name: string;
+  birthDate: string;
+  gender: string;
+  learningDifficulty: number;
+  username: string;
+  pin: string;
+}
+
+export interface UpdateChildDto {
+  name: string;
+  birthDate: string;
+  learningDifficulty: number;
+  avatar?: string | null;
+}
+
+export interface ResetPinDto {
+  pin: string;
+}
+
+interface ChildActionResponse {
+  success: boolean;
+}
+
+export const childrenApi = {
+  // #8 Add child
+  addChild(dto: CreateChildDto) {
+    return apiRequest<ChildDto>('/api/children', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  // #9 Get all my children
+  getMyChildren() {
+    return apiRequest<ChildDto[]>('/api/children', {
+      method: 'GET',
+    });
+  },
+
+  // #10 Get child details
+  getChild(id: string) {
+    return apiRequest<ChildDto>(
+      `/api/children/${encodeURIComponent(id)}`,
+      {
+        method: 'GET',
+      }
+    );
+  },
+
+  // #11 Update child
+  updateChild(id: string, dto: UpdateChildDto) {
+    return apiRequest<ChildDto>(
+      `/api/children/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(dto),
+      }
+    );
+  },
+
+  // #12 Deactivate child
+  deactivateChild(id: string) {
+    return apiRequest<ChildActionResponse>(
+      `/api/children/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  },
+
+  // #13 Reset child PIN
+  resetPin(id: string, dto: ResetPinDto) {
+    return apiRequest<ChildActionResponse>(
+      `/api/children/${encodeURIComponent(id)}/reset-pin`,
+      {
+        method: 'POST',
+        body: JSON.stringify(dto),
+      }
+    );
+  },
+};

@@ -1,5 +1,7 @@
  
-import React from 'react';
+ 
+ 
+import React, { useEffect, useState } from 'react';
 import {
   AccessibilityIcon,
   BabyIcon,
@@ -13,7 +15,17 @@ import {
   ShieldCheckIcon,
   UserRoundCheckIcon,
   KeyRoundIcon,
+  UsersRoundIcon,
+  ExternalLinkIcon,
+  PlusIcon,
+  PencilIcon,
+  Trash2Icon,
+  XIcon,
+  AlertTriangleIcon,
+  CheckCircle2Icon,
+  AlertCircleIcon,
 } from 'lucide-react';
+
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../auth/AuthContext';
@@ -22,19 +34,192 @@ import { ageText, longDate } from '../utils/dates';
 import { Link } from 'react-router-dom';
 import { conditionLabel, conditions, severityLabels } from '../data/conditions';
 import { platform, usePlatform } from '../store/platform';
-import { ExternalLinkIcon, UsersRoundIcon } from 'lucide-react';
+
+import {
+  childrenApi,
+  type ChildDto,
+  type CreateChildDto,
+  type UpdateChildDto,
+} from '../api/children';
+
+import { ApiError } from '../api/client';
 
 const card = 'rounded-card border border-line bg-surface p-6 shadow-soft';
+
+enum LearningDifficulty {
+  Unknown = 0,
+  Dyslexia = 1,
+  Dysgraphia = 2,
+  Dyscalculia = 3,
+  Attention = 4,
+}
+
+const difficultyLabels: Record<number, string> = {
+  [LearningDifficulty.Unknown]: 'غير محدد',
+  [LearningDifficulty.Dyslexia]: 'عسر القراءة',
+  [LearningDifficulty.Dysgraphia]: 'عسر الكتابة',
+  [LearningDifficulty.Dyscalculia]: 'عسر الحساب',
+  [LearningDifficulty.Attention]: 'صعوبات الانتباه',
+};
+
+const emptyChildForm = {
+  name: '',
+  birthDate: '',
+  gender: '',
+  learningDifficulty: LearningDifficulty.Unknown,
+  username: '',
+  pin: '',
+};
+
+// تحويل رسائل الـ Backend إلى رسائل مفهومة بالعربي
+function getFriendlyError(error: unknown, action: string): string {
+  if (!(error instanceof Error)) {
+    return `حصل خطأ غير متوقع أثناء ${action}. حاولي مرة أخرى.`;
+  }
+
+  const message = error.message.toLowerCase();
+
+  if (message.includes('username is already taken')) {
+    return 'اسم المستخدم ده مستخدم بالفعل. اختاري اسم مستخدم مختلف.';
+  }
+
+  if (message.includes('pin must be 4 to 6 digits')) {
+    return 'الـ PIN لازم يكون من 4 إلى 6 أرقام.';
+  }
+
+  if (message.includes('gender must be')) {
+    return 'اختاري النوع بشكل صحيح.';
+  }
+
+  if (message.includes('name is required')) {
+    return 'من فضلك اكتبي اسم الطفل.';
+  }
+
+  if (message.includes('birth date cannot be in the future')) {
+    return 'تاريخ الميلاد لا يمكن أن يكون في المستقبل.';
+  }
+
+  if (message.includes('avatar must be at most')) {
+    return 'رابط الصورة أطول من المسموح به.';
+  }
+
+  if (message.includes('child not found')) {
+    return 'لم يتم العثور على حساب الطفل. حدّثي الصفحة وحاولي مرة أخرى.';
+  }
+
+  if (message.includes('parent not found')) {
+    return 'لم يتم العثور على حساب ولي الأمر. سجّلي الدخول مرة أخرى.';
+  }
+
+  if (message.includes('username')) {
+    return 'حصلت مشكلة في اسم المستخدم. تأكدي أنه صحيح وغير مستخدم من قبل.';
+  }
+
+  if (message.includes('network') || message.includes('failed to fetch')) {
+    return 'تعذّر الاتصال بالسيرفر. تأكدي من تشغيل الـ Backend واتصال الإنترنت.';
+  }
+
+  if (error instanceof ApiError) {
+    if (error.status === 400) {
+      const validationMessage = error.errors
+        ? Object.values(error.errors).flat()[0]
+        : undefined;
+
+      return validationMessage || `البيانات المدخلة غير صحيحة. راجعي البيانات وحاولي ${action} مرة أخرى.`;
+    }
+
+    if (error.status === 401) {
+      return 'انتهت صلاحية تسجيل الدخول. سجّلي الدخول مرة أخرى.';
+    }
+
+    if (error.status === 403) {
+      return 'ليس لديك صلاحية لتنفيذ هذه العملية.';
+    }
+
+    if (error.status === 404) {
+      return 'البيانات المطلوبة غير موجودة أو لم تعد متاحة.';
+    }
+
+    if (error.status === 409) {
+      return 'لا يمكن تنفيذ العملية بسبب تعارض في البيانات.';
+    }
+
+    if (error.status >= 500) {
+      return `حصلت مشكلة في السيرفر أثناء ${action}. حاولي مرة أخرى بعد قليل.`;
+    }
+  }
+
+  // لو السيرفر رجّع رسالة مفهومة، نعرضها بدل ما نخفيها
+  return error.message || `حصل خطأ أثناء ${action}. حاولي مرة أخرى.`;
+}
 
 export function ParentProfile() {
   const { user } = useAuth();
   const { openPanel } = useA11y();
   const { bookings, cases } = usePlatform();
 
+  const [children, setChildren] = useState<ChildDto[]>([]);
+  const [loadingChildren, setLoadingChildren] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [pageError, setPageError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [addForm, setAddForm] = useState(emptyChildForm);
+
+  const [editingChild, setEditingChild] = useState<ChildDto | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    birthDate: '',
+    learningDifficulty: LearningDifficulty.Unknown,
+    avatar: '',
+  });
+
+  const [pinChild, setPinChild] = useState<ChildDto | null>(null);
+  const [newPin, setNewPin] = useState('');
+
+  // الطفل المطلوب تعطيل حسابه
+  const [childToDeactivate, setChildToDeactivate] =
+    useState<ChildDto | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadChildren() {
+      try {
+        setLoadingChildren(true);
+        setPageError('');
+
+        const result = await childrenApi.getMyChildren();
+
+        if (!cancelled) {
+          setChildren(result);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setPageError(
+            getFriendlyError(error, 'تحميل بيانات الأطفال'),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingChildren(false);
+        }
+      }
+    }
+
+    if (user) {
+      loadChildren();
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
   if (!user) return null;
 
   const firstName = user.name.split(' ')[0];
-  const child = user.child;
 
   const myBookings = bookings
     .filter((b) => b.parentId === user.id && b.status !== 'cancelled')
@@ -65,14 +250,6 @@ export function ParentProfile() {
           cls: 'bg-warning-tint text-warning-ink',
           dot: 'bg-warning',
         };
-
-  const childChip = confirmedCase
-    ? `تحت المتابعة — ${conditionLabel(confirmedCase.condition)}`
-    : latest
-      ? 'تم الكشف — لم يتأكد التشخيص'
-      : upcoming.length
-        ? 'بانتظار الكشف'
-        : 'لم يُشخَّص بعد';
 
   const tiles: {
     icon: React.ReactNode;
@@ -115,6 +292,168 @@ export function ParentProfile() {
   const tileClass =
     'flex min-h-[56px] items-center gap-3 rounded-2xl px-3 font-semibold text-ink transition-colors duration-200 hover:bg-primary-light hover:text-primary';
 
+  function clearMessages() {
+    setPageError('');
+    setSuccessMessage('');
+  }
+
+  async function handleAddChild(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    clearMessages();
+
+    const dto: CreateChildDto = {
+      name: addForm.name.trim(),
+      birthDate: addForm.birthDate,
+      gender: addForm.gender,
+      learningDifficulty: Number(addForm.learningDifficulty),
+      username: addForm.username.trim(),
+      pin: addForm.pin,
+    };
+
+    try {
+      setSaving(true);
+
+      const createdChild = await childrenApi.addChild(dto);
+
+      setChildren((current) => [...current, createdChild]);
+      setAddForm(emptyChildForm);
+      setShowAddForm(false);
+      setSuccessMessage(`تمت إضافة حساب ${createdChild.name} بنجاح.`);
+    } catch (error) {
+      setPageError(getFriendlyError(error, 'إضافة الطفل'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function startEditing(child: ChildDto) {
+    clearMessages();
+    setEditingChild(child);
+    setEditForm({
+      name: child.name,
+      birthDate: child.birthDate.slice(0, 10),
+      learningDifficulty: child.learningDifficulty,
+      avatar: child.avatar ?? '',
+    });
+  }
+
+  async function handleUpdateChild(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!editingChild) return;
+
+    clearMessages();
+
+    const dto: UpdateChildDto = {
+      name: editForm.name.trim(),
+      birthDate: editForm.birthDate,
+      learningDifficulty: Number(editForm.learningDifficulty),
+      avatar: editForm.avatar.trim() || null,
+    };
+
+    try {
+      setSaving(true);
+
+      const updatedChild = await childrenApi.updateChild(
+        editingChild.id,
+        dto,
+      );
+
+      setChildren((current) =>
+        current.map((child) =>
+          child.id === updatedChild.id ? updatedChild : child,
+        ),
+      );
+
+      setEditingChild(null);
+      setSuccessMessage(
+        `تم تحديث بيانات ${updatedChild.name} بنجاح.`,
+      );
+    } catch (error) {
+      setPageError(getFriendlyError(error, 'تعديل بيانات الطفل'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // فتح نافذة التأكيد بدل window.confirm
+  function requestDeactivateChild(child: ChildDto) {
+    clearMessages();
+    setChildToDeactivate(child);
+  }
+
+  // تنفيذ التعطيل بعد تأكيد المستخدم من النافذة
+  async function handleDeactivateChild() {
+    if (!childToDeactivate) return;
+
+    const child = childToDeactivate;
+    clearMessages();
+
+    try {
+      setSaving(true);
+
+      await childrenApi.deactivateChild(child.id);
+
+      setChildren((current) =>
+        current.map((item) =>
+          item.id === child.id ? { ...item, isActive: false } : item,
+        ),
+      );
+
+      setChildToDeactivate(null);
+      setSuccessMessage(
+        `تم تعطيل حساب ${child.name} بنجاح. لن يتمكن الطفل من تسجيل الدخول حاليًا.`,
+      );
+    } catch (error) {
+      setPageError(getFriendlyError(error, 'تعطيل حساب الطفل'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleResetPin(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!pinChild) return;
+
+    clearMessages();
+
+    try {
+      setSaving(true);
+
+      await childrenApi.resetPin(pinChild.id, { pin: newPin });
+
+      setPinChild(null);
+      setNewPin('');
+      setSuccessMessage(
+        `تم تغيير رمز PIN الخاص بـ ${pinChild.name} بنجاح.`,
+      );
+    } catch (error) {
+      setPageError(getFriendlyError(error, 'تغيير رمز PIN'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function renderDifficultySelect(
+    value: number,
+    onChange: (value: number) => void,
+  ) {
+    return (
+      <select
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink outline-none focus:border-primary"
+      >
+        {Object.entries(difficultyLabels).map(([number, label]) => (
+          <option key={number} value={number}>
+            {label}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
   return (
     <div className="min-h-screen w-full bg-cream">
       <AccountHeader />
@@ -143,53 +482,403 @@ export function ParentProfile() {
           </span>
         </header>
 
+        {/* إشعار الخطأ */}
+        {pageError && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-2xl border border-error/30 bg-error-tint p-4 text-error shadow-sm"
+          >
+            <AlertCircleIcon className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">لم تكتمل العملية</p>
+              <p className="mt-1 text-sm">{pageError}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPageError('')}
+              className="rounded-full p-1 transition hover:bg-error/10"
+              aria-label="إغلاق رسالة الخطأ"
+            >
+              <XIcon className="h-5 w-5" />
+            </button>
+          </div>
+        )}
+
+        {/* إشعار النجاح */}
+        {successMessage && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-2xl border border-success/30 bg-success-tint p-4 text-success-ink shadow-sm"
+          >
+            <CheckCircle2Icon className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">تمت العملية بنجاح</p>
+              <p className="mt-1 text-sm">{successMessage}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSuccessMessage('')}
+              className="rounded-full p-1 transition hover:bg-success/10"
+              aria-label="إغلاق رسالة النجاح"
+            >
+              <XIcon className="h-5 w-5" />
+            </button>
+          </div>
+        )}
+
         <div className="grid gap-6 lg:grid-cols-3">
           <section
             aria-labelledby="children-title"
             className={`${card} lg:col-span-2`}
           >
-            <h2
-              id="children-title"
-              className="flex items-center gap-2 text-2xl font-bold text-ink"
-            >
-              <BabyIcon className="h-6 w-6 text-primary" aria-hidden="true" />
-              أطفالي
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2
+                id="children-title"
+                className="flex items-center gap-2 text-2xl font-bold text-ink"
+              >
+                <BabyIcon className="h-6 w-6 text-primary" aria-hidden="true" />
+                أطفالي
+              </h2>
 
-            {child ? (
-              <div className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-cream/60 p-5">
-                <span
-                  aria-hidden="true"
-                  className="flex h-16 w-16 items-center justify-center rounded-2xl bg-kid-sun text-2xl font-bold text-ink"
-                >
-                  {child.name.charAt(0)}
-                </span>
+              <Button
+                type="button"
+                variant="accent"
+                onClick={() => {
+                  clearMessages();
+                  setShowAddForm((current) => !current);
+                  setEditingChild(null);
+                  setPinChild(null);
+                }}
+              >
+                <PlusIcon aria-hidden="true" />
+                إضافة طفل
+              </Button>
+            </div>
 
-                <div className="min-w-0 flex-1">
-                  <p className="text-xl font-bold text-ink">{child.name}</p>
-                  <p className="text-base text-ink-soft">
-                    {ageText(child.birth)}
-                  </p>
-                  <p className="mt-1 text-sm text-ink-soft">
-                    شهادة الميلاد:{' '}
-                    <span className="font-semibold text-success-ink">
-                      تم الاستلام وقيد المراجعة
-                    </span>
-                  </p>
+            {loadingChildren ? (
+              <p className="mt-5 text-ink-soft">جاري تحميل بيانات الأطفال...</p>
+            ) : children.length === 0 ? (
+              <p className="mt-5 text-ink-soft">لسه ما أضفتش طفل.</p>
+            ) : (
+              <div className="mt-5 space-y-4">
+                {children.map((child) => (
+                  <div
+                    key={child.id}
+                    className="rounded-2xl border border-line bg-cream/60 p-5"
+                  >
+                    <div className="flex flex-wrap items-start gap-4">
+                      <span
+                        aria-hidden="true"
+                        className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-kid-sun text-2xl font-bold text-ink"
+                      >
+                        {child.avatar ? (
+                          <img
+                            src={child.avatar}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          child.name.charAt(0)
+                        )}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xl font-bold text-ink">
+                          {child.name}
+                        </p>
+
+                        <p className="text-sm text-ink-soft">
+                          العمر: {ageText(child.birthDate)}
+                        </p>
+
+                        <p className="mt-1 text-sm text-ink-soft">
+                          اسم المستخدم: {child.username}
+                        </p>
+
+                        <p className="mt-1 text-sm text-ink-soft">
+                          النوع: {child.gender}
+                        </p>
+
+                        <p className="mt-1 text-sm text-ink-soft">
+                          صعوبة التعلم:{' '}
+                          {difficultyLabels[child.learningDifficulty] ??
+                            'غير محدد'}
+                        </p>
+
+                        <span
+                          className={`mt-2 inline-flex rounded-full px-3 py-1 text-sm font-bold ${
+                            child.isActive
+                              ? 'bg-success-tint text-success-ink'
+                              : 'bg-warning-tint text-warning-ink'
+                          }`}
+                        >
+                          {child.isActive ? 'الحساب نشط' : 'الحساب معطّل'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => startEditing(child)}
+                        disabled={saving || !child.isActive}
+                      >
+                        <PencilIcon aria-hidden="true" />
+                        تعديل البيانات
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          clearMessages();
+                          setPinChild(child);
+                          setNewPin('');
+                          setEditingChild(null);
+                          setShowAddForm(false);
+                        }}
+                        disabled={saving || !child.isActive}
+                      >
+                        <KeyRoundIcon aria-hidden="true" />
+                        تغيير PIN
+                      </Button>
+
+                      {child.isActive && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => requestDeactivateChild(child)}
+                          disabled={saving}
+                        >
+                          <Trash2Icon aria-hidden="true" />
+                          تعطيل الحساب
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {showAddForm && (
+              <form
+                onSubmit={handleAddChild}
+                className="mt-5 space-y-4 rounded-2xl border border-line bg-cream/60 p-5"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-xl font-bold text-ink">
+                    إضافة طفل جديد
+                  </h3>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAddForm(false)}
+                    className="rounded-full p-2 text-ink-soft hover:bg-primary-light"
+                    aria-label="إغلاق"
+                  >
+                    <XIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <span
-                  className={`rounded-full px-4 py-1.5 text-base font-bold ${
-                    confirmedCase
-                      ? 'bg-success-tint text-success-ink'
-                      : 'bg-primary-light text-primary'
-                  }`}
-                >
-                  {childChip}
-                </span>
-              </div>
-            ) : (
-              <p className="mt-5 text-ink-soft">لسه ما أضفتش طفل.</p>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">اسم الطفل</span>
+                  <input
+                    required
+                    value={addForm.name}
+                    onChange={(e) =>
+                      setAddForm({ ...addForm, name: e.target.value })
+                    }
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
+                    placeholder="اسم الطفل"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">تاريخ الميلاد</span>
+                  <input
+                    required
+                    type="date"
+                    value={addForm.birthDate}
+                    onChange={(e) =>
+                      setAddForm({ ...addForm, birthDate: e.target.value })
+                    }
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">النوع</span>
+                  <select
+                    required
+                    value={addForm.gender}
+                    onChange={(e) =>
+                      setAddForm({ ...addForm, gender: e.target.value })
+                    }
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
+                  >
+                    <option value="">اختاري النوع</option>
+                    <option value="Male">ذكر</option>
+                    <option value="Female">أنثى</option>
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">
+                    صعوبة التعلم
+                  </span>
+                  {renderDifficultySelect(
+                    addForm.learningDifficulty,
+                    (value) =>
+                      setAddForm({ ...addForm, learningDifficulty: value }),
+                  )}
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">اسم المستخدم</span>
+                  <input
+                    required
+                    value={addForm.username}
+                    onChange={(e) =>
+                      setAddForm({ ...addForm, username: e.target.value })
+                    }
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
+                    placeholder="اسم مستخدم الطفل"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">PIN</span>
+                  <input
+                    required
+                    type="password"
+                    value={addForm.pin}
+                    onChange={(e) =>
+                      setAddForm({ ...addForm, pin: e.target.value })
+                    }
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
+                    placeholder="أدخلي PIN"
+                  />
+                </label>
+
+                <Button type="submit" variant="accent" disabled={saving}>
+                  {saving ? 'جاري الإضافة...' : 'إضافة الطفل'}
+                </Button>
+              </form>
+            )}
+
+            {editingChild && (
+              <form
+                onSubmit={handleUpdateChild}
+                className="mt-5 space-y-4 rounded-2xl border border-line bg-cream/60 p-5"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-xl font-bold text-ink">
+                    تعديل بيانات {editingChild.name}
+                  </h3>
+
+                  <button
+                    type="button"
+                    onClick={() => setEditingChild(null)}
+                    className="rounded-full p-2 text-ink-soft hover:bg-primary-light"
+                    aria-label="إغلاق"
+                  >
+                    <XIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">اسم الطفل</span>
+                  <input
+                    required
+                    value={editForm.name}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, name: e.target.value })
+                    }
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">تاريخ الميلاد</span>
+                  <input
+                    required
+                    type="date"
+                    value={editForm.birthDate}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, birthDate: e.target.value })
+                    }
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">
+                    صعوبة التعلم
+                  </span>
+                  {renderDifficultySelect(
+                    editForm.learningDifficulty,
+                    (value) =>
+                      setEditForm({ ...editForm, learningDifficulty: value }),
+                  )}
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">
+                    رابط الصورة (اختياري)
+                  </span>
+                  <input
+                    value={editForm.avatar}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, avatar: e.target.value })
+                    }
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
+                    placeholder="رابط الصورة"
+                  />
+                </label>
+
+                <Button type="submit" variant="accent" disabled={saving}>
+                  {saving ? 'جاري الحفظ...' : 'حفظ التعديلات'}
+                </Button>
+              </form>
+            )}
+
+            {pinChild && (
+              <form
+                onSubmit={handleResetPin}
+                className="mt-5 space-y-4 rounded-2xl border border-line bg-cream/60 p-5"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-xl font-bold text-ink">
+                    تغيير PIN الخاص بـ {pinChild.name}
+                  </h3>
+
+                  <button
+                    type="button"
+                    onClick={() => setPinChild(null)}
+                    className="rounded-full p-2 text-ink-soft hover:bg-primary-light"
+                    aria-label="إغلاق"
+                  >
+                    <XIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">PIN الجديد</span>
+                  <input
+                    required
+                    type="password"
+                    value={newPin}
+                    onChange={(e) => setNewPin(e.target.value)}
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
+                    placeholder="أدخلي PIN الجديد"
+                  />
+                </label>
+
+                <Button type="submit" variant="accent" disabled={saving}>
+                  {saving ? 'جاري التغيير...' : 'تأكيد تغيير PIN'}
+                </Button>
+              </form>
             )}
 
             {!confirmedCase && (
@@ -468,6 +1157,78 @@ export function ParentProfile() {
           الدكتور فقط.
         </p>
       </main>
+
+      {/* نافذة تأكيد تعطيل حساب الطفل */}
+      {childToDeactivate && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6 backdrop-blur-sm"
+          role="presentation"
+          onClick={() => !saving && setChildToDeactivate(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deactivate-title"
+            aria-describedby="deactivate-description"
+            className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-warning-tint text-warning-ink">
+              <AlertTriangleIcon className="h-8 w-8" />
+            </div>
+
+            <div className="mt-5 text-center">
+              <h2
+                id="deactivate-title"
+                className="text-2xl font-bold text-ink"
+              >
+                تأكيد تعطيل الحساب
+              </h2>
+
+              <p
+                id="deactivate-description"
+                className="mt-3 leading-7 text-ink-soft"
+              >
+                هل أنتِ متأكدة إنك عايزة تعطّلي حساب الطفل؟
+              </p>
+
+              <p className="mt-2 text-lg font-bold text-ink">
+                {childToDeactivate.name}
+              </p>
+            </div>
+
+            <div className="mt-5 rounded-2xl border border-warning/20 bg-warning-tint/50 p-4 text-sm leading-6 text-warning-ink">
+              <p className="font-bold">ماذا سيحدث بعد التعطيل؟</p>
+              <p className="mt-1">
+                لن يتمكن الطفل من تسجيل الدخول إلى حسابه، لكن بياناته ستظل
+                محفوظة ويمكن إعادة تفعيل الحساب لاحقًا من خلال النظام.
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setChildToDeactivate(null)}
+                disabled={saving}
+                className="min-h-[48px] flex-1 rounded-xl border border-line bg-surface px-4 font-bold text-ink transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                تراجع
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeactivateChild}
+                disabled={saving}
+                className="min-h-[48px] flex-1 rounded-xl bg-error px-4 font-bold text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {saving ? 'جاري تعطيل الحساب...' : 'نعم، عطّلي الحساب'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+

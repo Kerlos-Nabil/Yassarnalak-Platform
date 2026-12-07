@@ -35,8 +35,8 @@ public interface IApplicationDbContext
 
     DbSet<Booking> Bookings { get; }
 
+    DbSet<Notification> Notifications { get; }
 
-   
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
 

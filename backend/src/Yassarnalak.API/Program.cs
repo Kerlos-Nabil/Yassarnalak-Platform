@@ -19,6 +19,7 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddControllers();
+builder.Services.AddDataProtection();
 
 
 

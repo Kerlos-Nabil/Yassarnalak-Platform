@@ -12,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
+builder.Services.AddDataProtection();
 
 // Development-only stand-ins for services other members still have to deliver.
 // Real implementations registered anywhere take priority (TryAdd).

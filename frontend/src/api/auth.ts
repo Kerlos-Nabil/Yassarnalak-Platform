@@ -37,6 +37,9 @@
 
  
   
+ 
+ 
+ 
 import {
   apiRequest,
   setAuthToken,
@@ -81,6 +84,11 @@ interface RegisterParentInput extends RegisterBaseInput {
 interface RegisterDoctorInput extends RegisterBaseInput {
   specialty: string;
   clinicName: string | null;
+}
+
+interface ForgotPasswordResponse {
+  message: string;
+  resetToken: string;
 }
 
 export const authApi = {
@@ -150,6 +158,50 @@ export const authApi = {
     );
   },
 
+  // Forgot Password
+  forgotPassword(
+    email: string
+  ): Promise<ForgotPasswordResponse> {
+    return apiRequest<ForgotPasswordResponse>(
+      '/api/auth/forgot-password',
+      {
+        method: 'POST',
+        auth: false,
+        body: JSON.stringify({ email }),
+      }
+    );
+  },
+
+  // Reset Password
+  resetPassword(input: {
+    email: string;
+    token: string;
+    newPassword: string;
+  }): Promise<void> {
+    return apiRequest<void>(
+      '/api/auth/reset-password',
+      {
+        method: 'POST',
+        auth: false,
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  // Change Password
+  changePassword(input: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<void> {
+    return apiRequest<void>(
+      '/api/auth/change-password',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
   async logout(): Promise<void> {
     try {
       await apiRequest<void>(
@@ -163,3 +215,4 @@ export const authApi = {
     }
   },
 };
+

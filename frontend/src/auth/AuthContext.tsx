@@ -1,6 +1,4 @@
  
- 
-  
 import React, {
   createContext,
   useCallback,
@@ -73,7 +71,7 @@ interface AuthValue {
   user: User | null;
   register: (input: RegisterInput) => Promise<Result>;
   login: (email: string, password: string) => Promise<Result>;
-  logout: () => void;
+  logout: () => Promise<void>;
   approveDemo: () => void;
 }
 
@@ -343,10 +341,31 @@ export function AuthProvider({
             specialization:
               input.pro?.specialty || 'أخصائي صعوبات تعلم',
           });
+
+          // Specialist account is pending review.
+          // Do not login or call protected endpoints before approval.
+          clearSession();
+
+          const pendingUser: User = {
+            id: '',
+            role: 'specialist',
+            name: fullName,
+            email,
+            phone: phoneNumber,
+            governorate: input.governorate,
+            area: input.area,
+            status: 'pending',
+            pro: input.pro,
+            createdAt: new Date().toISOString(),
+          };
+
+          return {
+            ok: true,
+            user: pendingUser,
+          };
         }
 
-        // Login automatically after registration
-        // Token is saved inside authApi.login
+        // Keep existing behavior for parents and doctors.
         await authApi.login(email, input.password);
 
         const registeredUser = await syncProfileFromToken({
@@ -378,16 +397,14 @@ export function AuthProvider({
   );
 
   // Logout
-  const logout = useCallback(() => {
-    const token = getAuthToken();
-
-    if (token) {
-      authApi.logout().catch(() => {
-        /* ignore network errors on logout */
-      });
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Ignore network errors on logout
+    } finally {
+      clearSession();
     }
-
-    clearSession();
   }, [clearSession]);
 
   // Demo approval for prototype screen compatibility
@@ -425,3 +442,8 @@ export function AuthProvider({
     </AuthContext.Provider>
   );
 }
+
+ 
+  
+ 
+ 

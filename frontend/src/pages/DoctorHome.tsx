@@ -1,6 +1,7 @@
+  
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheckIcon, CheckCircle2Icon, ClipboardListIcon, FileTextIcon, UserRoundCheckIcon, UsersIcon } from 'lucide-react';
+import { CalendarCheckIcon, CheckCircle2Icon, ClipboardListIcon, FileTextIcon, UserRoundCheckIcon, UsersIcon, KeyRoundIcon } from 'lucide-react';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../auth/AuthContext';
@@ -22,10 +23,10 @@ export function DoctorHome() {
   const confirmed = myCases.filter((c) => c.confirmed).length;
 
   const stats = [
-  { icon: <CalendarCheckIcon className="h-6 w-6" aria-hidden="true" />, value: upcoming.length, label: 'حجوزات قادمة' },
-  { icon: <ClipboardListIcon className="h-6 w-6" aria-hidden="true" />, value: myCases.length, label: 'حالات تم الكشف عليها' },
-  { icon: <CheckCircle2Icon className="h-6 w-6" aria-hidden="true" />, value: confirmed, label: 'تشخيصات مؤكدة' }];
-
+    { icon: <CalendarCheckIcon className="h-6 w-6" aria-hidden="true" />, value: upcoming.length, label: 'حجوزات قادمة' },
+    { icon: <ClipboardListIcon className="h-6 w-6" aria-hidden="true" />, value: myCases.length, label: 'حالات تم الكشف عليها' },
+    { icon: <CheckCircle2Icon className="h-6 w-6" aria-hidden="true" />, value: confirmed, label: 'تشخيصات مؤكدة' }
+  ];
 
   return (
     <div className="min-h-screen w-full bg-cream">
@@ -36,12 +37,22 @@ export function DoctorHome() {
             <h1 className="text-4xl font-bold text-ink">مرحبًا، د. {user.name.split(' ')[0]}</h1>
             <p className="text-ink-soft">كل الحالات اللي كشفت عليها على المنصة في مكان واحد.</p>
           </div>
-          <Button variant="secondary" to={`/doctors/${user.id}`}>شوف ملفك العام</Button>
+
+          <div className="flex flex-wrap gap-3">
+            <Button variant="secondary" to={`/doctors/${user.id}`}>
+              شوف ملفك العام
+            </Button>
+
+            <Button variant="secondary" to="/change-password">
+              <KeyRoundIcon className="me-2 h-4 w-4" aria-hidden="true" />
+              تغيير كلمة المرور
+            </Button>
+          </div>
         </header>
 
         <ul className="grid gap-4 sm:grid-cols-3">
           {stats.map((s) =>
-          <li key={s.label} className={card}>
+            <li key={s.label} className={card}>
               <span className="text-primary">{s.icon}</span>
               <p className="mt-2 text-5xl font-bold text-ink">{toArabicDigits(s.value)}</p>
               <p className="text-base text-ink-soft">{s.label}</p>
@@ -50,31 +61,39 @@ export function DoctorHome() {
         </ul>
 
         <section aria-labelledby="up-title" className={card}>
-          <h2 id="up-title" className="flex items-center gap-2 text-2xl font-bold text-ink"><UsersIcon className="h-6 w-6 text-primary" aria-hidden="true" />الحجوزات القادمة</h2>
-          {upcoming.length === 0 ?
-          <p className="mt-4 text-ink-soft">مفيش حجوزات قادمة. ملفك ظاهر للأهالي في صفحة الأطباء، وأي حجز هيظهر هنا.</p> :
+          <h2 id="up-title" className="flex items-center gap-2 text-2xl font-bold text-ink">
+            <UsersIcon className="h-6 w-6 text-primary" aria-hidden="true" />
+            الحجوزات القادمة
+          </h2>
 
-          <ul className="mt-4 divide-y divide-line">
+          {upcoming.length === 0 ?
+            <p className="mt-4 text-ink-soft">مفيش حجوزات قادمة. ملفك ظاهر للأهالي في صفحة الأطباء، وأي حجز هيظهر هنا.</p> :
+            <ul className="mt-4 divide-y divide-line">
               {upcoming.map((b) =>
-            <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
                   <div>
-                    <p className="text-lg font-bold text-ink">{b.childName} <span className="text-base font-normal text-ink-soft">({ageText(b.childBirth)})</span></p>
+                    <p className="text-lg font-bold text-ink">
+                      {b.childName} <span className="text-base font-normal text-ink-soft">({ageText(b.childBirth)})</span>
+                    </p>
                     <p className="text-ink-soft">ولي الأمر: {b.parentName}</p>
                     <p className="text-ink-soft">{longDate(b.date)} — {b.slot}</p>
                   </div>
                   <Button variant="accent" to={`/doctor/case/${b.id}`}>ابدأ الكشف</Button>
                 </li>
-            )}
+              )}
             </ul>
           }
         </section>
 
         <section aria-labelledby="cases-title" className={card}>
-          <h2 id="cases-title" className="flex items-center gap-2 text-2xl font-bold text-ink"><FileTextIcon className="h-6 w-6 text-primary" aria-hidden="true" />حالاتي</h2>
-          {myCases.length === 0 ?
-          <p className="mt-4 text-ink-soft">لسه ما كشفتش على حالات. بعد الكشف وتأكيد التشخيص هتظهر هنا.</p> :
+          <h2 id="cases-title" className="flex items-center gap-2 text-2xl font-bold text-ink">
+            <FileTextIcon className="h-6 w-6 text-primary" aria-hidden="true" />
+            حالاتي
+          </h2>
 
-          <div className="mt-4 overflow-x-auto">
+          {myCases.length === 0 ?
+            <p className="mt-4 text-ink-soft">لسه ما كشفتش على حالات. بعد الكشف وتأكيد التشخيص هتظهر هنا.</p> :
+            <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[640px] text-start">
                 <thead>
                   <tr className="border-b border-line text-sm text-ink-soft">
@@ -87,28 +106,36 @@ export function DoctorHome() {
                 </thead>
                 <tbody>
                   {myCases.map((c) =>
-                <tr key={c.id} className="border-b border-line/60 last:border-0">
-                      <td className="py-3 pe-4 font-bold text-ink">{c.childName}<span className="block text-sm font-normal text-ink-soft">{ageText(c.childBirth)}</span></td>
+                    <tr key={c.id} className="border-b border-line/60 last:border-0">
+                      <td className="py-3 pe-4 font-bold text-ink">
+                        {c.childName}
+                        <span className="block text-sm font-normal text-ink-soft">{ageText(c.childBirth)}</span>
+                      </td>
                       <td className="py-3 pe-4 text-ink-soft">{longDate(c.createdAt.slice(0, 10))}</td>
                       <td className="py-3 pe-4">
                         {c.confirmed ?
-                    <span className="rounded-full bg-success-tint px-3 py-1 text-sm font-bold text-success-ink">{conditionLabel(c.condition)}</span> :
-                    <span className="rounded-full bg-cream px-3 py-1 text-sm font-bold text-ink-soft">لم يتأكد التشخيص</span>}
+                          <span className="rounded-full bg-success-tint px-3 py-1 text-sm font-bold text-success-ink">{conditionLabel(c.condition)}</span> :
+                          <span className="rounded-full bg-cream px-3 py-1 text-sm font-bold text-ink-soft">لم يتأكد التشخيص</span>}
                       </td>
                       <td className="py-3 pe-4 text-ink-soft">{c.specialistName ?? '—'}</td>
                       <td className="py-3 text-ink-soft">{c.prescription ? c.prescription.name : '—'}</td>
                     </tr>
-                )}
+                  )}
                 </tbody>
               </table>
             </div>
           }
-          <p className="mt-4 flex items-center gap-2 text-sm text-ink-soft"><UserRoundCheckIcon className="h-5 w-5 text-primary" aria-hidden="true" />بعد تأكيد التشخيص، الطفل بيتحوّل للمتخصص اللي اخترته، وبتظهر الروشتة في بروفايل ولي الأمر.</p>
+
+          <p className="mt-4 flex items-center gap-2 text-sm text-ink-soft">
+            <UserRoundCheckIcon className="h-5 w-5 text-primary" aria-hidden="true" />
+            بعد تأكيد التشخيص، الطفل بيتحوّل للمتخصص اللي اخترته، وبتظهر الروشتة في بروفايل ولي الأمر.
+          </p>
         </section>
       </main>
-    </div>);
-
+    </div>
+  );
 }
+ 
 // import React from 'react';
 // import { Link } from 'react-router-dom';
 // import { CalendarCheckIcon, CheckCircle2Icon, ClipboardListIcon, FileTextIcon, UserRoundCheckIcon, UsersIcon } from 'lucide-react';

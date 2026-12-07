@@ -43,4 +43,13 @@ public class NotificationsController : ControllerBase
 
         return Ok(ApiResponse<UnreadCountDto>.Ok(result));
     }
+
+    // #75
+    [HttpPost("{id:guid}/read")]
+    public async Task<IActionResult> MarkAsRead(Guid id, CancellationToken ct)
+    {
+        var result = await _notificationService.MarkAsReadAsync(CurrentUserId, id, ct);
+
+        return Ok(ApiResponse<NotificationDto>.Ok(result));
+    }
 }

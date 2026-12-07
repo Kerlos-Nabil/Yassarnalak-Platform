@@ -194,3 +194,18 @@ Authorization: Bearer {{token}}
 
 ### #74 No token must be 401
 GET {{host}}/api/notifications/unread-count
+
+### #75 Mark one notification as read (replace the id)
+POST {{host}}/api/notifications/PASTE_NOTIFICATION_ID_HERE/read
+Authorization: Bearer {{token}}
+
+### #75 Unknown id must be 404
+POST {{host}}/api/notifications/00000000-0000-0000-0000-000000000000/read
+Authorization: Bearer {{token}}
+
+### #75 Malformed id must be 404 (route constraint)
+POST {{host}}/api/notifications/not-a-guid/read
+Authorization: Bearer {{token}}
+
+### #75 No token must be 401
+POST {{host}}/api/notifications/00000000-0000-0000-0000-000000000000/read

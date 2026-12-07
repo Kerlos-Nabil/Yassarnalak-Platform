@@ -4,6 +4,7 @@ using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.Features.Notifications.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Exceptions;
 
 namespace Yassarnalak.Application.Features.Notifications;
 
@@ -24,6 +25,9 @@ public class NotificationService : INotificationService
         IsRead = n.IsRead,
         CreatedAt = n.CreatedAt
     };
+
+    // Single-item mapping for #75: the same projection, compiled for in-memory use.
+    private static readonly Func<Notification, NotificationDto> ToDto = Projection.Compile();
 
     private readonly IApplicationDbContext _db;
 
@@ -75,6 +79,27 @@ public class NotificationService : INotificationService
         var count = await OwnedBy(userId).CountAsync(n => !n.IsRead, ct);
 
         return new UnreadCountDto { Count = count };
+    }
+
+    // #75
+    public async Task<NotificationDto> MarkAsReadAsync(
+        string userId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        // Tracked (no AsNoTracking): we change it and call SaveChanges.
+        // "Not mine" and "does not exist" give the same 404 on purpose.
+        var notification = await OwnedBy(userId).FirstOrDefaultAsync(n => n.Id == id, ct)
+            ?? throw new NotFoundException("Notification not found.");
+
+        // Marking an already-read row is a no-op, not an error (idempotent).
+        if (!notification.IsRead)
+        {
+            notification.MarkAsRead();
+            await _db.SaveChangesAsync(ct);
+        }
+
+        return ToDto(notification);
     }
 
     // Ownership filter shared by every notification method. Users only ever see their own rows.

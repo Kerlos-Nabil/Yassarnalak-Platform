@@ -13,4 +13,7 @@ public interface INotificationService
 
     // #74
     Task<UnreadCountDto> GetUnreadCountAsync(string userId, CancellationToken ct = default);
+
+    // #75
+    Task<NotificationDto> MarkAsReadAsync(string userId, Guid id, CancellationToken ct = default);
 }

@@ -235,5 +235,20 @@ public class AdminController : ControllerBase
         }
     }
 
+    [HttpPut("users/{userId}/role/{role}")]
+    public async Task<IActionResult> UpdateUserRole(
+    string userId,
+    string role,
+    CancellationToken cancellationToken)
+    {
+        var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(adminId))
+        {
+            return Unauthorized();
+        }
+
+        await _adminService.UpdateUserRoleAsync(adminId, userId, role, cancellationToken);
+        return NoContent();
+    }
 
 }

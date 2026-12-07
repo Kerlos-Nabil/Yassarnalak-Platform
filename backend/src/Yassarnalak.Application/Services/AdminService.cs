@@ -3,17 +3,21 @@ using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
+using Yassarnalak.Domain.Entities;
 using Yassarnalak.Domain.Enums;
-
+using Yassarnalak.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 namespace Yassarnalak.Application.Services;
 
 public class AdminService : IAdminService
 {
     private readonly IApplicationDbContext _context;
+    private readonly IAuditLogger _auditLogger;
 
-    public AdminService(IApplicationDbContext context)
+    public AdminService(IApplicationDbContext context, IAuditLogger auditLogger)
     {
         _context = context;
+        _auditLogger = auditLogger;
     }
 
     public async Task<PagedResult<ProfessionalSummaryDto>> GetProfessionalsAsync(
@@ -117,6 +121,14 @@ CancellationToken cancellationToken = default)
             doctor.ReviewedAt = DateTimeOffset.UtcNow;
 
             await _context.SaveChangesAsync(cancellationToken);
+            await _auditLogger.LogAsync(
+                adminId: adminId,
+                action: "APPROVE_PROFESSIONAL",
+                targetType: "Doctor",
+                targetId: professionalId,
+                details: $"Approved doctor '{professionalId}'.",
+                cancellationToken: cancellationToken);
+
             return;
         }
 
@@ -131,9 +143,16 @@ CancellationToken cancellationToken = default)
             specialist.ReviewedAt = DateTimeOffset.UtcNow;
 
             await _context.SaveChangesAsync(cancellationToken);
+            await _auditLogger.LogAsync(
+                adminId: adminId,
+                action: "APPROVE_PROFESSIONAL",
+                targetType: "Specialist",
+                targetId: professionalId,
+                details: $"Approved specialist '{professionalId}'.",
+                cancellationToken: cancellationToken);
+
             return;
         }
-
         throw new KeyNotFoundException($"Professional with id '{professionalId}' was not found.");
     }
 
@@ -148,17 +167,27 @@ CancellationToken cancellationToken = default)
             throw new ArgumentException("Rejection reason is required.", nameof(reason));
         }
 
+        var cleanReason = reason.Trim();
+
         var doctor = await _context.Doctors
             .FirstOrDefaultAsync(d => d.Id == professionalId, cancellationToken);
 
         if (doctor is not null)
         {
             doctor.VerificationStatus = VerificationStatus.Rejected;
-            doctor.RejectionReason = reason.Trim();
+            doctor.RejectionReason = cleanReason;
             doctor.ReviewedBy = adminId;
             doctor.ReviewedAt = DateTimeOffset.UtcNow;
 
             await _context.SaveChangesAsync(cancellationToken);
+            await _auditLogger.LogAsync(
+                adminId: adminId,
+                action: "REJECT_PROFESSIONAL",
+                targetType: "Doctor",
+                targetId: professionalId,
+                details: $"Rejected doctor '{professionalId}'. Reason: {cleanReason}",
+                cancellationToken: cancellationToken);
+
             return;
         }
 
@@ -168,17 +197,24 @@ CancellationToken cancellationToken = default)
         if (specialist is not null)
         {
             specialist.VerificationStatus = VerificationStatus.Rejected;
-            specialist.RejectionReason = reason.Trim();
+            specialist.RejectionReason = cleanReason;
             specialist.ReviewedBy = adminId;
             specialist.ReviewedAt = DateTimeOffset.UtcNow;
 
             await _context.SaveChangesAsync(cancellationToken);
+            await _auditLogger.LogAsync(
+                adminId: adminId,
+                action: "REJECT_PROFESSIONAL",
+                targetType: "Specialist",
+                targetId: professionalId,
+                details: $"Rejected specialist '{professionalId}'. Reason: {cleanReason}",
+                cancellationToken: cancellationToken);
+
             return;
         }
 
         throw new KeyNotFoundException($"Professional with id '{professionalId}' was not found.");
     }
-
 
     public async Task<PagedResult<AdminUserDto>> GetUsersAsync(
        string? role,
@@ -265,10 +301,10 @@ CancellationToken cancellationToken = default)
     }
 
     public async Task DisableUserAsync(
-    string adminId,
-    string targetUserId,
-    string reason,
-    CancellationToken cancellationToken = default)
+          string adminId,
+          string targetUserId,
+          string reason,
+          CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
@@ -280,12 +316,22 @@ CancellationToken cancellationToken = default)
             throw new InvalidOperationException("Admins cannot disable their own account.");
         }
 
+        var cleanReason = reason.Trim();
+
         var user = await _context.Users
             .FirstOrDefaultAsync(u => u.Id == targetUserId, cancellationToken)
             ?? throw new KeyNotFoundException($"User with id '{targetUserId}' was not found.");
 
         user.IsActive = false;
         await _context.SaveChangesAsync(cancellationToken);
+
+        await _auditLogger.LogAsync(
+            adminId: adminId,
+            action: "DISABLE_USER",
+            targetType: "User",
+            targetId: targetUserId,
+            details: $"Disabled user '{targetUserId}'. Reason: {cleanReason}",
+            cancellationToken: cancellationToken);
     }
 
     public async Task EnableUserAsync(
@@ -299,8 +345,15 @@ CancellationToken cancellationToken = default)
 
         user.IsActive = true;
         await _context.SaveChangesAsync(cancellationToken);
-    }
 
+        await _auditLogger.LogAsync(
+            adminId: adminId,
+            action: "ENABLE_USER",
+            targetType: "User",
+            targetId: targetUserId,
+            details: $"Enabled user '{targetUserId}'.",
+            cancellationToken: cancellationToken);
+    }
 
     public async Task<PagedResult<AuditLogDto>> GetAuditLogsAsync(
     string? adminId = null,
@@ -382,28 +435,47 @@ CancellationToken cancellationToken = default)
     }
 
 
-    public async Task<AdminAnalyticsOverviewDto> GetAnalyticsOverviewAsync(CancellationToken cancellationToken = default)
+    public async Task<AdminAnalyticsOverviewDto> GetAnalyticsOverviewAsync(
+        CancellationToken cancellationToken = default)
     {
-        var usersByRoleList = await (
+        // 1. عدد المستخدمين حسب الرول (UsersByRole)
+        var usersByRole = await (
             from ur in _context.UserRoles.AsNoTracking()
             join r in _context.Roles.AsNoTracking() on ur.RoleId equals r.Id
-            group ur by (r.Name ?? "Unknown").ToLower() into g
-            select new { Role = g.Key, Count = g.Count() }
-        ).ToListAsync(cancellationToken);
+            group ur by (r.Name ?? "Unknown") into g
+            select new { RoleName = g.Key, Count = g.Count() }
+        ).ToDictionaryAsync(x => x.RoleName, x => x.Count, cancellationToken);
 
-        var usersByRole = usersByRoleList.ToDictionary(x => x.Role, x => x.Count);
-
-        var verifiedProfessionals = await _context.Users
+        // 2. المحترفون الموثّقون والمعلّقون من جداول Doctors و Specialists مباشرة
+        var approvedDoctors = await _context.Doctors
             .AsNoTracking()
-            .CountAsync(u => u.IsActive, cancellationToken);
+            .CountAsync(d => d.VerificationStatus == VerificationStatus.Approved, cancellationToken);
 
-        var pendingProfessionals = await _context.Users
+        var pendingDoctors = await _context.Doctors
             .AsNoTracking()
-            .CountAsync(u => !u.IsActive, cancellationToken);
+            .CountAsync(d => d.VerificationStatus == VerificationStatus.Pending, cancellationToken);
 
+        var approvedSpecialists = await _context.Specialists
+            .AsNoTracking()
+            .CountAsync(s => s.VerificationStatus == VerificationStatus.Approved, cancellationToken);
+
+        var pendingSpecialists = await _context.Specialists
+            .AsNoTracking()
+            .CountAsync(s => s.VerificationStatus == VerificationStatus.Pending, cancellationToken);
+
+        var verifiedProfessionals = approvedDoctors + approvedSpecialists;
+        var pendingProfessionals = pendingDoctors + pendingSpecialists;
+
+        // 3. إجمالي الأطفال والتمارين (راجع أسماء الـ DbSets والخصائص حسب الموديل عندك)
         var totalChildren = await _context.Children
             .AsNoTracking()
             .CountAsync(cancellationToken);
+
+        var exercisesByStatus = await _context.Exercises
+            .AsNoTracking()
+            .GroupBy(e => e.Status.ToString())
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
 
         return new AdminAnalyticsOverviewDto
         {
@@ -411,14 +483,9 @@ CancellationToken cancellationToken = default)
             VerifiedProfessionals = verifiedProfessionals,
             PendingProfessionals = pendingProfessionals,
             TotalChildren = totalChildren,
-            ExercisesByStatus = new Dictionary<string, int>(),
-            AssignmentsTotal = 0,
-            AssignmentsCompleted = 0,
-            CompletionRate = 0.0
+            ExercisesByStatus = exercisesByStatus
         };
     }
-
-
     public async Task<AdminAnalyticsTimeseriesDto> GetAnalyticsTimeseriesAsync(
     string metric,
     DateTimeOffset? from = null,
@@ -472,4 +539,170 @@ CancellationToken cancellationToken = default)
         };
     }
 
+
+    public async Task UpdateUserRoleAsync(
+      string adminId,
+      string targetUserId,
+      string newRole,
+      CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(newRole))
+        {
+            throw new ArgumentException("Role is required.", nameof(newRole));
+        }
+
+        if (string.Equals(adminId, targetUserId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Admins cannot change their own role.");
+        }
+
+        var normalizedRole = newRole.Trim();
+
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == targetUserId, cancellationToken)
+            ?? throw new KeyNotFoundException($"User with id '{targetUserId}' was not found.");
+
+        var roleEntity = await _context.Roles
+            .FirstOrDefaultAsync(r => r.Name != null && r.Name.ToLower() == normalizedRole.ToLower(), cancellationToken)
+            ?? throw new ArgumentException($"Role '{normalizedRole}' does not exist.", nameof(newRole));
+
+        var existingUserRoles = await _context.UserRoles
+            .Where(ur => ur.UserId == user.Id)
+            .ToListAsync(cancellationToken);
+
+        if (existingUserRoles.Count == 1 && existingUserRoles[0].RoleId == roleEntity.Id)
+        {
+            return;
+        }
+
+        var oldRoleIds = existingUserRoles.Select(ur => ur.RoleId).ToList();
+        var oldRoleNames = await _context.Roles
+            .AsNoTracking()
+            .Where(r => oldRoleIds.Contains(r.Id) && r.Name != null)
+            .Select(r => r.Name!)
+            .ToListAsync(cancellationToken);
+
+        if (existingUserRoles.Count > 0)
+        {
+            _context.UserRoles.RemoveRange(existingUserRoles);
+        }
+
+        _context.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string>
+        {
+            UserId = user.Id,
+            RoleId = roleEntity.Id
+        });
+
+        var resolvedNewRoleName = roleEntity.Name ?? normalizedRole;
+
+        foreach (var oldRoleName in oldRoleNames)
+        {
+            await HandleOldRoleCleanupAsync(user.Id, oldRoleName, resolvedNewRoleName, cancellationToken);
+        }
+
+        await EnsureNewRoleProfileAsync(user.Id, resolvedNewRoleName, cancellationToken);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        await _auditLogger.LogAsync(
+            adminId: adminId,
+            action: "UPDATE_USER_ROLE",
+            targetType: "User",
+            targetId: targetUserId,
+            details: $"Changed role for user '{targetUserId}' to [{roleEntity.Name}].",
+            cancellationToken: cancellationToken);
+    }
+
+    private async Task EnsureNewRoleProfileAsync(
+    string userId,
+    string newRoleName,
+    CancellationToken cancellationToken)
+    {
+        switch (newRoleName.ToLowerInvariant())
+        {
+            case "doctor":
+                await _context.Database.ExecuteSqlRawAsync(
+                    """
+                IF NOT EXISTS (SELECT 1 FROM dbo.doctor WHERE Id = {0})
+                BEGIN
+                    INSERT INTO dbo.doctor (Id, specialty, verification_status, Price)
+                    VALUES ({0}, N'', N'Pending', 0.0);
+                END
+                """,
+                    new object[] { userId },
+                    cancellationToken);
+                break;
+
+            case "specialist":
+                await _context.Database.ExecuteSqlRawAsync(
+                    """
+                IF NOT EXISTS (SELECT 1 FROM dbo.specialist WHERE Id = {0})
+                BEGIN
+                    INSERT INTO dbo.specialist (Id, specialization, verification_status)
+                    VALUES ({0}, N'', N'Pending');
+                END
+                """,
+                    new object[] { userId },
+                    cancellationToken);
+                break;
+
+            case "parent":
+                await _context.Database.ExecuteSqlRawAsync(
+                    """
+                IF NOT EXISTS (SELECT 1 FROM dbo.parent WHERE Id = {0})
+                BEGIN
+                    INSERT INTO dbo.parent (Id)
+                    VALUES ({0});
+                END
+                """,
+                    new object[] { userId },
+                    cancellationToken);
+                break;
+
+            case "admin":
+                break;
+        }
+    }
+
+    private async Task HandleOldRoleCleanupAsync(
+     string userId,
+     string oldRoleName,
+     string newRoleName,
+     CancellationToken cancellationToken)
+    {
+        if (string.Equals(oldRoleName, newRoleName, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        switch (oldRoleName.ToLowerInvariant())
+        {
+            case "parent":
+                var hasChildren = await _context.Children
+                    .AnyAsync(c => c.ParentId == userId, cancellationToken);
+
+                if (!hasChildren)
+                {
+                    await _context.Database.ExecuteSqlRawAsync(
+                        "DELETE FROM dbo.parent WHERE Id = {0}",
+                        new object[] { userId },
+                        cancellationToken);
+                }
+                break;
+
+            case "doctor":
+                await _context.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM dbo.doctor WHERE Id = {0}",
+                    new object[] { userId },
+                    cancellationToken);
+                break;
+
+            case "specialist":
+                await _context.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM dbo.specialist WHERE Id = {0}",
+                    new object[] { userId },
+                    cancellationToken);
+                break;
+        }
+    }
 }

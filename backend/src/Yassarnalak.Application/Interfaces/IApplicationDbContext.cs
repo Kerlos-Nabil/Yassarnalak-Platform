@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Yassarnalak.Domain.Entities;
 
 namespace Yassarnalak.Application.Interfaces;
@@ -36,6 +38,10 @@ public interface IApplicationDbContext
     DbSet<Booking> Bookings { get; }
 
     DbSet<Notification> Notifications { get; }
+
+    DatabaseFacade Database { get; }
+
+    ChangeTracker ChangeTracker { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

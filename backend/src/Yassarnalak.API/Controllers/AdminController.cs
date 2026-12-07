@@ -186,4 +186,54 @@ public class AdminController : ControllerBase
         }
     }
 
+    [HttpGet("users")]
+    public async Task<IActionResult> GetUsers(
+        [FromQuery] string? role = null,
+        [FromQuery] bool? isActive = null,
+        [FromQuery] string? search = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 12,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _adminService.GetUsersAsync(role, isActive.ToString().ToLower(), search, page, pageSize, cancellationToken);
+            return Ok(ApiResponse<PagedResult<AdminUserDto>>.SuccessResponse(result));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+    }
+
+    [HttpGet("audit-logs")]
+    public async Task<IActionResult> GetAuditLogs(
+        [FromQuery] string? action = null,
+        [FromQuery] string? adminId = null,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? to = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _adminService.GetAuditLogsAsync(action, adminId, from, to, page, pageSize, cancellationToken);
+            return Ok(ApiResponse<PagedResult<AuditLogDto>>.SuccessResponse(result));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+    }
+
+
 }

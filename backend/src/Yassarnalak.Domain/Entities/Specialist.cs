@@ -28,6 +28,8 @@ public class Specialist : ApplicationUser
 
     public ICollection<Answer> Answers { get; set; } = new List<Answer>();
 
+    public ICollection<Exercise> Exercises { get; set; } = new List<Exercise>();
+
     public void Approve(string adminId)
     {
         VerificationStatus = VerificationStatus.Approved;

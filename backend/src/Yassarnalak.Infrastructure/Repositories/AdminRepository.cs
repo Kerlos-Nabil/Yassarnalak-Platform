@@ -377,7 +377,7 @@ public class AdminRepository : IAdminRepository
                     """
                     IF NOT EXISTS (SELECT 1 FROM dbo.doctor WHERE Id = {0})
                     BEGIN
-                        INSERT INTO dbo.doctor (Id, specialty, verification_status, Price)
+                        INSERT INTO dbo.doctor (Id, specialty, verification_status, price)
                         VALUES ({0}, N'', N'Pending', 0.0);
                     END
                     """,

@@ -83,7 +83,7 @@ public class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
         });
 
         builder.HasOne(e => e.Specialist)
-            .WithMany()
+            .WithMany(s => s.Exercises)
             .HasForeignKey(e => e.SpecialistId)
             .OnDelete(DeleteBehavior.NoAction);
 
@@ -99,6 +99,8 @@ public class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
         // Endpoint #86 (files, Member 5) finds the exercise that owns an audio file
         // to decide who may download it.
         builder.HasIndex(e => e.AudioFileId)
+            .IsUnique()
+            .HasFilter("[audio_file_id] IS NOT NULL")
             .HasDatabaseName("ix_exercise_audio_file_id");
     }
 }

@@ -120,8 +120,7 @@ public class ChildService : IChildService
 
         var child = await GetOwnedChildAsync(id, parentId, cancellationToken);
 
-        child.IsActive = false;
-        child.Status = UserStatus.Inactive;
+        child.Disable();
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }

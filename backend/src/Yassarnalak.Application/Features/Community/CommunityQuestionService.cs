@@ -134,12 +134,9 @@ public class CommunityQuestionService : ICommunityQuestionService
         var question = await _community.GetQuestionByIdAsync(questionId, includeAnswer: true, asNoTracking: false, ct)
             ?? throw new NotFoundException("Question not found.");
 
-        if (question.Status != QuestionStatus.Pending || question.Answer is not null)
-        {
-            throw new ConflictException("This question has already been answered.");
-        }
-
         var now = DateTimeOffset.UtcNow;
+        question.MarkAnswered(now);
+
         var answer = new Answer
         {
             QuestionId = question.Id,
@@ -147,9 +144,6 @@ public class CommunityQuestionService : ICommunityQuestionService
             Body = body,
             CreatedAt = now
         };
-
-        question.Status = QuestionStatus.Answered;
-        question.UpdatedAt = now;
 
         _community.AddAnswer(answer);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -199,25 +193,12 @@ public class CommunityQuestionService : ICommunityQuestionService
         var question = await _community.GetQuestionByIdAsync(questionId, includeAnswer: true, asNoTracking: false, ct)
             ?? throw new NotFoundException("Question not found.");
 
-        if (question.Status == QuestionStatus.Pending || question.Answer is null)
-        {
-            throw new ValidationException("Question must be answered before it can be published.");
-        }
-
-        if (question.Answer.SpecialistId != specialist.Id)
+        if (question.Answer is not null && question.Answer.SpecialistId != specialist.Id)
         {
             throw new ForbiddenException("Only the specialist who answered this question can publish it.");
         }
 
-        if (question.Status == QuestionStatus.Published)
-        {
-            throw new ConflictException("This question is already published.");
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        question.Status = QuestionStatus.Published;
-        question.PublishedAt = now;
-        question.UpdatedAt = now;
+        question.Publish(DateTimeOffset.UtcNow);
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -233,7 +214,7 @@ public class CommunityQuestionService : ICommunityQuestionService
             PublishedAt = question.PublishedAt,
             Answer = new QuestionAnswerDto
             {
-                Id = question.Answer.Id,
+                Id = question.Answer!.Id,
                 Body = question.Answer.Body,
                 SpecialistName = specialist.FullName,
                 CreatedAt = question.Answer.CreatedAt

@@ -211,15 +211,7 @@ public class BookingService : IBookingService
             throw new ForbiddenException("You can only cancel your own bookings.");
         }
 
-        if (booking.Status != BookingStatus.Confirmed)
-        {
-            throw new ConflictException($"Only confirmed bookings can be cancelled (current status: {booking.Status}).");
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        booking.Status = BookingStatus.Cancelled;
-        booking.CancelledAt = now;
-        booking.UpdatedAt = now;
+        booking.Cancel(DateTimeOffset.UtcNow);
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -241,13 +233,7 @@ public class BookingService : IBookingService
             throw new ForbiddenException("You can only update bookings assigned to you.");
         }
 
-        if (booking.Status != BookingStatus.Confirmed)
-        {
-            throw new ConflictException($"Only confirmed bookings can be marked as examined (current status: {booking.Status}).");
-        }
-
-        booking.Status = BookingStatus.Examined;
-        booking.UpdatedAt = DateTimeOffset.UtcNow;
+        booking.MarkExamined(DateTimeOffset.UtcNow);
 
         await _unitOfWork.SaveChangesAsync(ct);
 

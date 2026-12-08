@@ -53,10 +53,7 @@ public class AdminService : IAdminService
         var doctor = await _adminRepository.GetDoctorByIdAsync(professionalId, cancellationToken);
         if (doctor is not null)
         {
-            doctor.VerificationStatus = VerificationStatus.Approved;
-            doctor.RejectionReason = null;
-            doctor.ReviewedBy = adminId;
-            doctor.ReviewedAt = DateTimeOffset.UtcNow;
+            doctor.Approve(adminId);
 
             await _auditLogger.LogAsync(
                 adminId: adminId,
@@ -73,10 +70,7 @@ public class AdminService : IAdminService
         var specialist = await _adminRepository.GetSpecialistByIdAsync(professionalId, cancellationToken);
         if (specialist is not null)
         {
-            specialist.VerificationStatus = VerificationStatus.Approved;
-            specialist.RejectionReason = null;
-            specialist.ReviewedBy = adminId;
-            specialist.ReviewedAt = DateTimeOffset.UtcNow;
+            specialist.Approve(adminId);
 
             await _auditLogger.LogAsync(
                 adminId: adminId,
@@ -109,10 +103,7 @@ public class AdminService : IAdminService
         var doctor = await _adminRepository.GetDoctorByIdAsync(professionalId, cancellationToken);
         if (doctor is not null)
         {
-            doctor.VerificationStatus = VerificationStatus.Rejected;
-            doctor.RejectionReason = cleanReason;
-            doctor.ReviewedBy = adminId;
-            doctor.ReviewedAt = DateTimeOffset.UtcNow;
+            doctor.Reject(adminId, cleanReason);
 
             await _auditLogger.LogAsync(
                 adminId: adminId,
@@ -129,10 +120,7 @@ public class AdminService : IAdminService
         var specialist = await _adminRepository.GetSpecialistByIdAsync(professionalId, cancellationToken);
         if (specialist is not null)
         {
-            specialist.VerificationStatus = VerificationStatus.Rejected;
-            specialist.RejectionReason = cleanReason;
-            specialist.ReviewedBy = adminId;
-            specialist.ReviewedAt = DateTimeOffset.UtcNow;
+            specialist.Reject(adminId, cleanReason);
 
             await _auditLogger.LogAsync(
                 adminId: adminId,
@@ -196,8 +184,7 @@ public class AdminService : IAdminService
         var user = await _adminRepository.GetUserByIdAsync(targetUserId, cancellationToken)
             ?? throw new KeyNotFoundException($"User with id '{targetUserId}' was not found.");
 
-        user.IsActive = false;
-        user.Status = UserStatus.Inactive;
+        user.Disable();
 
         await _auditLogger.LogAsync(
             adminId: adminId,
@@ -218,8 +205,7 @@ public class AdminService : IAdminService
         var user = await _adminRepository.GetUserByIdAsync(targetUserId, cancellationToken)
             ?? throw new KeyNotFoundException($"User with id '{targetUserId}' was not found.");
 
-        user.IsActive = true;
-        user.Status = UserStatus.Active;
+        user.Activate();
 
         await _auditLogger.LogAsync(
             adminId: adminId,

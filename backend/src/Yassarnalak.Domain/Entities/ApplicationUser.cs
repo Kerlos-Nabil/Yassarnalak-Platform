@@ -15,4 +15,21 @@ public class ApplicationUser : IdentityUser
     public string? Area { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public void Activate()
+    {
+        IsActive = true;
+        Status = UserStatus.Active;
+    }
+
+    public void Disable(UserStatus status = UserStatus.Inactive)
+    {
+        if (status == UserStatus.Active)
+        {
+            throw new ArgumentException("Disable status cannot be Active.", nameof(status));
+        }
+
+        IsActive = false;
+        Status = status;
+    }
 }

@@ -2,7 +2,7 @@ namespace Yassarnalak.Domain.Enums;
 
 public enum UserStatus
 {
-	Active,
-	Inactive,
-	Suspended
+    Active = 0,
+    Inactive = 1,
+    Suspended = 2
 }

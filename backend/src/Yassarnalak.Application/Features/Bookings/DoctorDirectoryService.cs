@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.Features.Bookings.DTOs;
 using Yassarnalak.Application.Features.Bookings.Validators;
@@ -12,11 +11,18 @@ namespace Yassarnalak.Application.Features.Bookings;
 
 public class DoctorDirectoryService : IDoctorDirectoryService
 {
-    private readonly IApplicationDbContext _db;
+    private readonly IDoctorRepository _doctors;
+    private readonly IBookingRepository _bookings;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public DoctorDirectoryService(IApplicationDbContext db)
+    public DoctorDirectoryService(
+        IDoctorRepository doctors,
+        IBookingRepository bookings,
+        IUnitOfWork unitOfWork)
     {
-        _db = db;
+        _doctors = doctors;
+        _bookings = bookings;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<PagedResult<DoctorSummaryDto>> GetApprovedDoctorsAsync(
@@ -29,69 +35,16 @@ public class DoctorDirectoryService : IDoctorDirectoryService
         int pageSize = 12,
         CancellationToken ct = default)
     {
-        var (normalizedPage, normalizedPageSize) = BookingInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
-        var query = _db.Doctors
-            .AsNoTracking()
-            .Where(d => d.IsActive && d.VerificationStatus == VerificationStatus.Approved);
-
-        if (!string.IsNullOrWhiteSpace(governorate))
-        {
-            var gov = governorate.Trim();
-            query = query.Where(d => d.Governorate == gov);
-        }
-
-        if (!string.IsNullOrWhiteSpace(area))
-        {
-            var ar = area.Trim();
-            query = query.Where(d => d.Area == ar);
-        }
-
-        if (!string.IsNullOrWhiteSpace(specialty))
-        {
-            var spec = specialty.Trim();
-            query = query.Where(d => d.Specialty == spec);
-        }
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            query = query.Where(d =>
-                d.FullName.Contains(term) ||
-                (d.ClinicName != null && d.ClinicName.Contains(term)) ||
-                d.Specialty.Contains(term));
-        }
-
-        var totalCount = await query.CountAsync(ct);
-
-        query = sort?.Trim().ToLowerInvariant() switch
-        {
-            "price" => query.OrderBy(d => d.Price).ThenByDescending(d => d.AvgRating).ThenBy(d => d.FullName),
-            "rating" => query.OrderByDescending(d => d.AvgRating).ThenBy(d => d.FullName),
-            _ => query.OrderByDescending(d => d.AvgRating).ThenBy(d => d.Price).ThenBy(d => d.FullName)
-        };
-
-        var doctors = await query
-            .Skip((normalizedPage - 1) * normalizedPageSize)
-            .Take(normalizedPageSize)
-            .ToListAsync(ct);
+        var (doctors, totalCount) = await _doctors.GetApprovedPageAsync(
+            governorate, area, specialty, search, sort, normalizedPage, normalizedPageSize, ct);
 
         var doctorIds = doctors.Select(d => d.Id).ToList();
         var start = DoctorScheduleHelper.EgyptToday().AddDays(1);
         var end = start.AddDays(30);
 
-        var activeBookings = doctorIds.Count == 0
-            ? new List<(string DoctorId, DateOnly Date, string Slot)>()
-            : (await _db.Bookings
-                .AsNoTracking()
-                .Where(b => doctorIds.Contains(b.DoctorId)
-                    && b.Status != BookingStatus.Cancelled
-                    && b.Date >= start
-                    && b.Date <= end)
-                .Select(b => new { b.DoctorId, b.Date, b.Slot })
-                .ToListAsync(ct))
-                .Select(b => (b.DoctorId, b.Date, b.Slot))
-                .ToList();
+        var activeBookings = await _bookings.GetTakenSlotsForDoctorsAsync(doctorIds, start, end, ct);
 
         var takenLookup = activeBookings
             .GroupBy(b => b.DoctorId)
@@ -130,12 +83,7 @@ public class DoctorDirectoryService : IDoctorDirectoryService
 
     public async Task<DoctorDetailDto> GetApprovedDoctorByIdAsync(string doctorId, CancellationToken ct = default)
     {
-        var doctor = await _db.Doctors
-            .AsNoTracking()
-            .FirstOrDefaultAsync(d =>
-                d.Id == doctorId &&
-                d.IsActive &&
-                d.VerificationStatus == VerificationStatus.Approved, ct)
+        var doctor = await _doctors.GetApprovedByIdAsync(doctorId, ct)
             ?? throw new NotFoundException("Doctor not found.");
 
         return await MapDetailAsync(doctor, ct);
@@ -146,12 +94,7 @@ public class DoctorDirectoryService : IDoctorDirectoryService
         int days = 6,
         CancellationToken ct = default)
     {
-        var doctor = await _db.Doctors
-            .AsNoTracking()
-            .FirstOrDefaultAsync(d =>
-                d.Id == doctorId &&
-                d.IsActive &&
-                d.VerificationStatus == VerificationStatus.Approved, ct)
+        var doctor = await _doctors.GetApprovedByIdAsync(doctorId, ct)
             ?? throw new NotFoundException("Doctor not found.");
 
         var clampedDays = Math.Clamp(days, 1, 14);
@@ -161,23 +104,15 @@ public class DoctorDirectoryService : IDoctorDirectoryService
         var start = DoctorScheduleHelper.EgyptToday().AddDays(1);
         var end = start.AddDays(30);
 
-        var takenList = await _db.Bookings
-            .AsNoTracking()
-            .Where(b => b.DoctorId == doctor.Id
-                && b.Status != BookingStatus.Cancelled
-                && b.Date >= start
-                && b.Date <= end)
-            .Select(b => new { b.Date, b.Slot })
-            .ToListAsync(ct);
-
-        var takenSet = takenList.Select(x => (x.Date, x.Slot)).ToHashSet();
+        var takenList = await _bookings.GetTakenSlotsForDoctorAsync(doctor.Id, start, end, ct);
+        var takenSet = takenList.ToHashSet();
 
         return DoctorScheduleHelper.BuildAvailability(workDays, slots, takenSet, clampedDays);
     }
 
     public async Task<DoctorDetailDto> GetMyScheduleAsync(string doctorUserId, CancellationToken ct = default)
     {
-        var doctor = await RequireApprovedDoctorAsync(doctorUserId, ct);
+        var doctor = await RequireApprovedDoctorAsync(doctorUserId, asNoTracking: true, ct);
         return await MapDetailAsync(doctor, ct);
     }
 
@@ -186,37 +121,24 @@ public class DoctorDirectoryService : IDoctorDirectoryService
         UpdateDoctorScheduleRequestDto dto,
         CancellationToken ct = default)
     {
-        var doctor = await RequireApprovedDoctorAsync(doctorUserId, ct);
+        var doctor = await RequireApprovedDoctorAsync(doctorUserId, asNoTracking: false, ct);
         var (workDays, slots, price, clinicName, clinicAddress, bio) =
             BookingInputValidator.ValidateScheduleUpdate(dto);
 
         doctor.WorkDaysJson = JsonSerializer.Serialize(workDays);
         doctor.SlotsJson = JsonSerializer.Serialize(slots);
         doctor.Price = price;
+        doctor.ClinicName = clinicName;
+        doctor.ClinicAddress = clinicAddress;
+        doctor.Bio = bio;
 
-        if (clinicName is not null)
-        {
-            doctor.ClinicName = clinicName;
-        }
-
-        if (clinicAddress is not null)
-        {
-            doctor.ClinicAddress = clinicAddress;
-        }
-
-        if (bio is not null)
-        {
-            doctor.Bio = bio;
-        }
-
-        await _db.SaveChangesAsync(ct);
+        await _unitOfWork.SaveChangesAsync(ct);
         return await MapDetailAsync(doctor, ct);
     }
 
-    private async Task<Doctor> RequireApprovedDoctorAsync(string doctorUserId, CancellationToken ct)
+    private async Task<Doctor> RequireApprovedDoctorAsync(string doctorUserId, bool asNoTracking, CancellationToken ct)
     {
-        var doctor = await _db.Doctors
-            .FirstOrDefaultAsync(d => d.Id == doctorUserId, ct)
+        var doctor = await _doctors.GetByIdAsync(doctorUserId, asNoTracking, ct)
             ?? throw new ForbiddenException("Only verified doctors can manage clinic schedules.");
 
         if (!doctor.IsActive)
@@ -240,16 +162,8 @@ public class DoctorDirectoryService : IDoctorDirectoryService
         var start = DoctorScheduleHelper.EgyptToday().AddDays(1);
         var end = start.AddDays(30);
 
-        var takenList = await _db.Bookings
-            .AsNoTracking()
-            .Where(b => b.DoctorId == doctor.Id
-                && b.Status != BookingStatus.Cancelled
-                && b.Date >= start
-                && b.Date <= end)
-            .Select(b => new { b.Date, b.Slot })
-            .ToListAsync(ct);
-
-        var takenSet = takenList.Select(x => (x.Date, x.Slot)).ToHashSet();
+        var takenList = await _bookings.GetTakenSlotsForDoctorAsync(doctor.Id, start, end, ct);
+        var takenSet = takenList.ToHashSet();
 
         return new DoctorDetailDto
         {

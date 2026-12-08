@@ -34,19 +34,34 @@ public class GlobalExceptionMiddleware
 
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning(exception,
+                "Response already started before exception handling for {Method} {Path}",
+                context.Request.Method, context.Request.Path);
+            return;
+        }
+
         var (statusCode, message, errors) = exception switch
         {
             ValidationException vex => (vex.StatusCode, vex.Message, vex.Errors),
             AppException aex => (aex.StatusCode, aex.Message, (IDictionary<string, string[]>?)null),
             UnauthorizedAccessException uex => (401, uex.Message, (IDictionary<string, string[]>?)null),
             KeyNotFoundException kex => (404, kex.Message, (IDictionary<string, string[]>?)null),
+            ArgumentException aex => (400, aex.Message, (IDictionary<string, string[]>?)null),
+            InvalidOperationException iex => (400, iex.Message, (IDictionary<string, string[]>?)null),
             _ => (500, "An unexpected error occurred.", (IDictionary<string, string[]>?)null)
         };
 
-        if (statusCode == 500)
+        if (statusCode >= 500)
         {
             _logger.LogError(exception, "Unhandled exception while processing {Method} {Path}",
                 context.Request.Method, context.Request.Path);
+        }
+        else
+        {
+            _logger.LogWarning("Handled {ExceptionType} ({StatusCode}) while processing {Method} {Path}: {Message}",
+                exception.GetType().Name, statusCode, context.Request.Method, context.Request.Path, message);
         }
 
         context.Response.StatusCode = statusCode;

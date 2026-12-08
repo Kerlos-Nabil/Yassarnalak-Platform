@@ -1,3 +1,5 @@
+using Yassarnalak.Domain.Enums;
+
 namespace Yassarnalak.Domain.Entities;
 
 public class Specialist : ApplicationUser
@@ -25,4 +27,22 @@ public class Specialist : ApplicationUser
     public DateTimeOffset? ReviewedAt { get; set; }
 
     public ICollection<Answer> Answers { get; set; } = new List<Answer>();
+
+    public ICollection<Exercise> Exercises { get; set; } = new List<Exercise>();
+
+    public void Approve(string adminId)
+    {
+        VerificationStatus = VerificationStatus.Approved;
+        RejectionReason = null;
+        ReviewedBy = adminId;
+        ReviewedAt = DateTimeOffset.UtcNow;
+    }
+
+    public void Reject(string adminId, string reason)
+    {
+        VerificationStatus = VerificationStatus.Rejected;
+        RejectionReason = reason;
+        ReviewedBy = adminId;
+        ReviewedAt = DateTimeOffset.UtcNow;
+    }
 }

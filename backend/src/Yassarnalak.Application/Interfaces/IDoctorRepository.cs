@@ -1,12 +1,22 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using Yassarnalak.Domain.Entities;
+﻿using Yassarnalak.Domain.Entities;
 
-namespace Yassarnalak.Application.Interfaces
+namespace Yassarnalak.Application.Interfaces;
+
+public interface IDoctorRepository
 {
-    public  interface IDoctorRepository
-    {
-        Task AddAsync(Doctor doctor);
-    }
+    Task AddAsync(Doctor doctor);
+
+    Task<Doctor?> GetByIdAsync(string doctorId, bool asNoTracking = false, CancellationToken cancellationToken = default);
+
+    Task<Doctor?> GetApprovedByIdAsync(string doctorId, CancellationToken cancellationToken = default);
+
+    Task<(List<Doctor> Items, int TotalCount)> GetApprovedPageAsync(
+        string? governorate,
+        string? area,
+        string? specialty,
+        string? search,
+        string? sort,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 }

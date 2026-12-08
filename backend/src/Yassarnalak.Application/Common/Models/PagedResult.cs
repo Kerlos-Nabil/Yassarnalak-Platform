@@ -28,3 +28,20 @@ public class PagedResult<T>
             TotalCount = totalCount
         };
 }
+
+public static class PaginationDefaults
+{
+    public const int DefaultPageSize = 12;
+    public const int MaxPageSize = 50;
+
+    public static (int Page, int PageSize) Normalize(
+        int page,
+        int pageSize,
+        int defaultPageSize = DefaultPageSize,
+        int maxPageSize = MaxPageSize)
+    {
+        var normalizedPage = page < 1 ? 1 : page;
+        var normalizedPageSize = pageSize < 1 ? defaultPageSize : Math.Min(pageSize, maxPageSize);
+        return (normalizedPage, normalizedPageSize);
+    }
+}

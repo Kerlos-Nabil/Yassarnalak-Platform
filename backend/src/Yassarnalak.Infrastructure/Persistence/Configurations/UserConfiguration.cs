@@ -34,5 +34,7 @@ public class UserConfiguration : IEntityTypeConfiguration<ApplicationUser>
         builder.Property(u => u.CreatedAt)
             .HasColumnType("datetimeoffset")
             .IsRequired();
+
+        builder.HasIndex(u => new { u.IsActive, u.Status, u.CreatedAt });
     }
 }

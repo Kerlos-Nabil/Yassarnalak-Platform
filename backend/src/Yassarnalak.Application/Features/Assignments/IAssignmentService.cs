@@ -19,4 +19,10 @@ public interface IAssignmentService
         string childId,
         AssignmentStatus? status,
         CancellationToken ct = default);
+
+    Task<SubmitAssignmentResultDto> SubmitAsync(
+        string userId,
+        string role,
+        Guid assignmentId,
+        CancellationToken ct = default);
 }

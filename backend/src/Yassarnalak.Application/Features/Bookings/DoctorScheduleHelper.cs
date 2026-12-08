@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Yassarnalak.Application.Common;
 using Yassarnalak.Application.Features.Bookings.DTOs;
 
 namespace Yassarnalak.Application.Features.Bookings;
@@ -8,8 +9,7 @@ internal static class DoctorScheduleHelper
     private static readonly List<int> DefaultWorkDays = [0, 1, 2, 3, 4];
     private static readonly List<string> DefaultSlots = ["4:00 م", "5:00 م", "6:00 م", "7:00 م"];
 
-    public static DateOnly EgyptToday() =>
-        DateOnly.FromDateTime(DateTime.UtcNow.AddHours(2));
+    public static DateOnly EgyptToday() => EgyptClock.Today();
 
     public static List<int> ParseWorkDays(string? json)
     {

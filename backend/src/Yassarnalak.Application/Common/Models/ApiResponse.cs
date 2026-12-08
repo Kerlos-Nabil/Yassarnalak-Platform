@@ -18,10 +18,4 @@ public class ApiResponse<T>
 
     public static ApiResponse<T> Fail(string message, IDictionary<string, string[]>? errors = null) =>
         new() { Success = false, Data = default, Message = message, Errors = errors };
-
-    public static ApiResponse<T> SuccessResponse(T data, string message = "Operation completed successfully.") =>
-        Ok(data, message);
-
-    public static ApiResponse<T> FailureResponse(string message, IDictionary<string, string[]>? errors = null) =>
-        Fail(message, errors);
 }

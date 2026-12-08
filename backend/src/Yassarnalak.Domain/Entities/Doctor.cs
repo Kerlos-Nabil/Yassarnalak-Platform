@@ -1,3 +1,5 @@
+using Yassarnalak.Domain.Enums;
+
 namespace Yassarnalak.Domain.Entities;
 
 public class Doctor : ApplicationUser
@@ -36,4 +38,19 @@ public class Doctor : ApplicationUser
 
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
 
+    public void Approve(string adminId)
+    {
+        VerificationStatus = VerificationStatus.Approved;
+        RejectionReason = null;
+        ReviewedBy = adminId;
+        ReviewedAt = DateTimeOffset.UtcNow;
+    }
+
+    public void Reject(string adminId, string reason)
+    {
+        VerificationStatus = VerificationStatus.Rejected;
+        RejectionReason = reason;
+        ReviewedBy = adminId;
+        ReviewedAt = DateTimeOffset.UtcNow;
+    }
 }

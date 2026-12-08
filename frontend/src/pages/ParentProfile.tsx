@@ -34,8 +34,10 @@ import {
   childrenApi,
   type ChildDto,
   type CreateChildDto,
+  type LearningDifficulty,
   type UpdateChildDto,
 } from '../api/children';
+import { assignmentsApi, type ChildAssignmentItem } from '../api/leaderboard';
 import { ApiError } from '../api/client';
 import type { BookingItem } from '../types/booking';
 import { conditionLabel, conditions, severityLabels } from '../data/conditions';
@@ -45,27 +47,31 @@ import { toArabicDigits } from '../utils/numbers';
 
 const card = 'rounded-card border border-line bg-surface p-6 shadow-soft';
 
-enum LearningDifficulty {
-  Unknown = 0,
-  Dyslexia = 1,
-  Dysgraphia = 2,
-  Dyscalculia = 3,
-  Attention = 4,
-}
-
-const difficultyLabels: Record<number, string> = {
-  [LearningDifficulty.Unknown]: 'غير محدد',
-  [LearningDifficulty.Dyslexia]: 'عسر القراءة',
-  [LearningDifficulty.Dysgraphia]: 'عسر الكتابة',
-  [LearningDifficulty.Dyscalculia]: 'عسر الحساب',
-  [LearningDifficulty.Attention]: 'صعوبات الانتباه',
+const difficultyLabels: Record<LearningDifficulty, string> = {
+  unknown: 'غير محدد',
+  dyslexia: 'عسر القراءة',
+  dysgraphia: 'عسر الكتابة',
+  dyscalculia: 'عسر الحساب',
+  attention: 'صعوبات الانتباه',
 };
 
-const emptyChildForm = {
+const genderLabels: Record<string, string> = {
+  male: 'ذكر',
+  female: 'أنثى',
+};
+
+const emptyChildForm: {
+  name: string;
+  birthDate: string;
+  gender: string;
+  learningDifficulty: LearningDifficulty;
+  username: string;
+  pin: string;
+} = {
   name: '',
   birthDate: '',
   gender: '',
-  learningDifficulty: LearningDifficulty.Unknown,
+  learningDifficulty: 'unknown',
   username: '',
   pin: '',
 };
@@ -183,6 +189,7 @@ export function ParentProfile() {
   const { cases } = usePlatform();
 
   const [children, setChildren] = useState<ChildDto[]>([]);
+  const [childAssignments, setChildAssignments] = useState<Record<string, ChildAssignmentItem[]>>({});
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loadingChildren, setLoadingChildren] = useState(true);
   const [loadingBookings, setLoadingBookings] = useState(true);
@@ -196,10 +203,15 @@ export function ParentProfile() {
   const [addForm, setAddForm] = useState(emptyChildForm);
 
   const [editingChild, setEditingChild] = useState<ChildDto | null>(null);
-  const [editForm, setEditForm] = useState({
+  const [editForm, setEditForm] = useState<{
+    name: string;
+    birthDate: string;
+    learningDifficulty: LearningDifficulty;
+    avatar: string;
+  }>({
     name: '',
     birthDate: '',
-    learningDifficulty: LearningDifficulty.Unknown,
+    learningDifficulty: 'unknown',
     avatar: '',
   });
 
@@ -225,7 +237,22 @@ export function ParentProfile() {
     ]);
 
     if (childrenResult.status === 'fulfilled') {
-      setChildren(childrenResult.value);
+      const loadedChildren = childrenResult.value;
+      setChildren(loadedChildren);
+
+      const assignmentEntries = await Promise.all(
+        loadedChildren
+          .filter((child) => child.isActive)
+          .map(async (child) => {
+            try {
+              const list = await assignmentsApi.getForChild(child.id);
+              return [child.id, list] as const;
+            } catch {
+              return [child.id, [] as ChildAssignmentItem[]] as const;
+            }
+          }),
+      );
+      setChildAssignments(Object.fromEntries(assignmentEntries));
     } else {
       setPageError(
         getFriendlyError(childrenResult.reason, 'تحميل بيانات الأطفال'),
@@ -381,7 +408,7 @@ export function ParentProfile() {
       name: addForm.name.trim(),
       birthDate: addForm.birthDate,
       gender: addForm.gender,
-      learningDifficulty: Number(addForm.learningDifficulty),
+      learningDifficulty: addForm.learningDifficulty,
       username: addForm.username.trim(),
       pin: addForm.pin,
     };
@@ -427,7 +454,7 @@ export function ParentProfile() {
     const dto: UpdateChildDto = {
       name: editForm.name.trim(),
       birthDate: editForm.birthDate,
-      learningDifficulty: Number(editForm.learningDifficulty),
+      learningDifficulty: editForm.learningDifficulty,
       avatar: editForm.avatar.trim() || null,
     };
 
@@ -517,17 +544,17 @@ export function ParentProfile() {
   }
 
   function renderDifficultySelect(
-    value: number,
-    onChange: (value: number) => void,
+    value: LearningDifficulty,
+    onChange: (value: LearningDifficulty) => void,
   ) {
     return (
       <select
         value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => onChange(e.target.value as LearningDifficulty)}
         className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink outline-none focus:border-primary"
       >
-        {Object.entries(difficultyLabels).map(([number, label]) => (
-          <option key={number} value={number}>
+        {(Object.entries(difficultyLabels) as [LearningDifficulty, string][]).map(([key, label]) => (
+          <option key={key} value={key}>
             {label}
           </option>
         ))}
@@ -680,7 +707,7 @@ export function ParentProfile() {
                         </p>
 
                         <p className="mt-1 text-sm text-ink-soft">
-                          النوع: {child.gender}
+                          النوع: {genderLabels[child.gender.toLowerCase()] ?? child.gender}
                         </p>
 
                         <p className="mt-1 text-sm text-ink-soft">
@@ -688,17 +715,59 @@ export function ParentProfile() {
                           {difficultyLabels[child.learningDifficulty] ?? 'غير محدد'}
                         </p>
 
-                        <span
-                          className={`mt-2 inline-flex rounded-full px-3 py-1 text-sm font-bold ${
-                            child.isActive
-                              ? 'bg-success-tint text-success-ink'
-                              : 'bg-warning-tint text-warning-ink'
-                          }`}
-                        >
-                          {child.isActive ? 'الحساب نشط' : 'الحساب معطّل'}
-                        </span>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex rounded-full px-3 py-1 text-sm font-bold ${
+                              child.isActive
+                                ? 'bg-success-tint text-success-ink'
+                                : 'bg-warning-tint text-warning-ink'
+                            }`}
+                          >
+                            {child.isActive ? 'الحساب نشط' : 'الحساب معطّل'}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-kid-sun/80 px-3.5 py-1 text-sm font-extrabold text-ink">
+                            {toArabicDigits(child.points ?? 0)} نقطة
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF0E6] px-3.5 py-1 text-sm font-bold text-[#C2410C]">
+                            سلسلة {toArabicDigits(child.currentStreak ?? 0)} يوم
+                          </span>
+                          <span className="rounded-full bg-primary-light px-3.5 py-1 text-sm font-bold text-primary">
+                            {child.learningDifficulty !== 'unknown'
+                              ? (difficultyLabels[child.learningDifficulty] ?? 'غير محدد')
+                              : 'بانتظار التقييم'}
+                          </span>
+                        </div>
                       </div>
                     </div>
+
+                    {(childAssignments[child.id]?.length ?? 0) > 0 && (
+                      <div className="mt-4 rounded-xl border border-line/70 bg-surface p-3">
+                        <p className="text-sm font-bold text-ink">التمارين المكلّفة</p>
+                        <ul className="mt-2 space-y-2">
+                          {childAssignments[child.id].map((assignment) => (
+                            <li
+                              key={assignment.assignmentId}
+                              className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                            >
+                              <span className="font-semibold text-ink">{assignment.title}</span>
+                              {assignment.status === 'completed' ? (
+                                <span className="rounded-full bg-success-tint px-3 py-0.5 text-xs font-bold text-success-ink">
+                                  مكتمل
+                                </span>
+                              ) : (
+                                <Link
+                                  to={`/exercise?assignmentId=${encodeURIComponent(assignment.assignmentId)}`}
+                                  className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-bold text-ink hover:bg-accent-hover"
+                                >
+                                  <PlayCircleIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                                  ابدأ التمرين
+                                </Link>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
 
                     <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                       <Button

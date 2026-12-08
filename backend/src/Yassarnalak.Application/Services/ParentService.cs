@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
@@ -7,43 +6,31 @@ namespace Yassarnalak.Application.Services;
 
 public class ParentService : IParentService
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly IIdentityService _identityService;
 
-    public ParentService(
-        UserManager<ApplicationUser> userManager,
-        RoleManager<IdentityRole> roleManager)
+    public ParentService(IIdentityService identityService)
     {
-        _userManager = userManager;
-        _roleManager = roleManager;
+        _identityService = identityService;
     }
 
-    public async Task RegisterParentAsync(CreateParentDto dto)
+    public async Task RegisterParentAsync(CreateParentDto dto, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(dto);
+        IdentityRegistrationHelper.ValidateRequiredCredentials(dto.FullName, dto.Email, dto.Password);
+
+        var email = dto.Email.Trim();
         var parent = new Parent
         {
-            UserName = dto.Email,
-            Email = dto.Email,
-            PhoneNumber = dto.PhoneNumber,
-            FullName = dto.FullName,
-            Governorate = dto.Governorate,
-            Area = dto.Area,
-            Address = dto.Address,
-            RelationType = dto.RelationType
+            UserName = email,
+            Email = email,
+            PhoneNumber = dto.PhoneNumber?.Trim(),
+            FullName = dto.FullName.Trim(),
+            Governorate = dto.Governorate?.Trim(),
+            Area = dto.Area?.Trim(),
+            Address = dto.Address?.Trim(),
+            RelationType = dto.RelationType?.Trim()
         };
 
-        var result = await _userManager.CreateAsync(parent, dto.Password);
-
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
-        }
-
-        if (!await _roleManager.RoleExistsAsync("Parent"))
-        {
-            await _roleManager.CreateAsync(new IdentityRole("Parent"));
-        }
-
-        await _userManager.AddToRoleAsync(parent, "Parent");
+        await _identityService.CreateUserWithRoleAsync(parent, dto.Password, "Parent", cancellationToken);
     }
 }

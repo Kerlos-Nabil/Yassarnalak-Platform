@@ -259,6 +259,13 @@ public class Exercise
             throw new DomainValidationException("Title is required.");
         }
 
+        var trimmedTitle = title.Trim();
+        if (trimmedTitle.Length > MaxTitleLength)
+        {
+            throw new DomainValidationException(
+                $"Title cannot exceed {MaxTitleLength} characters.");
+        }
+
         var questionList = questions?.ToList() ?? new List<ExerciseQuestion>();
 
         if (questionList.Count > MaxQuestions)
@@ -273,7 +280,7 @@ public class Exercise
                 $"A question can have at most {MaxOptionsPerQuestion} options.");
         }
 
-        Title = title.Trim();
+        Title = trimmedTitle;
         LearningDifficulty = learningDifficulty;
         SkillArea = skillArea;
         Level = level;

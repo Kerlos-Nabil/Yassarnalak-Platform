@@ -1,7 +1,6 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
- 
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
@@ -27,41 +26,18 @@ public class AdminController : ControllerBase
         [FromQuery] int pageSize = 12,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _adminService.GetProfessionalsAsync(status, page, pageSize, cancellationToken);
-            return Ok(ApiResponse<PagedResult<ProfessionalSummaryDto>>.SuccessResponse(result));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ApiResponse<object>.FailureResponse(ex.Message));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<object>.FailureResponse(ex.Message));
-        }
+        var result = await _adminService.GetProfessionalsAsync(status, page, pageSize, cancellationToken);
+        return Ok(ApiResponse<PagedResult<ProfessionalSummaryDto>>.Ok(result));
     }
-
 
     [HttpPost("professionals/{id}/approve")]
     public async Task<IActionResult> ApproveProfessional(
         [FromRoute] string id,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "test-admin";
-            await _adminService.ApproveProfessionalAsync(adminId, id, cancellationToken);
-            return Ok(ApiResponse<object?>.SuccessResponse(null, "Professional approved successfully."));
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
+        var adminId = RequireAdminId();
+        await _adminService.ApproveProfessionalAsync(adminId, id, cancellationToken);
+        return Ok(ApiResponse<object?>.Ok(null, "Professional approved successfully."));
     }
 
     [HttpPost("professionals/{id}/reject")]
@@ -70,56 +46,20 @@ public class AdminController : ControllerBase
         [FromBody] RejectProfessionalDto dto,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "test-admin";
-            await _adminService.RejectProfessionalAsync(adminId, id, dto.Reason, cancellationToken);
-            return Ok(ApiResponse<object?>.SuccessResponse(null, "Professional rejected successfully."));
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
+        var adminId = RequireAdminId();
+        await _adminService.RejectProfessionalAsync(adminId, id, dto.Reason, cancellationToken);
+        return Ok(ApiResponse<object?>.Ok(null, "Professional rejected successfully."));
     }
 
     [HttpPost("users/{id}/disable")]
     public async Task<IActionResult> DisableUser(
-    [FromRoute] string id,
-    [FromBody] DisableUserDto dto,
-    CancellationToken cancellationToken = default)
+        [FromRoute] string id,
+        [FromBody] DisableUserDto dto,
+        CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                          ?? throw new UnauthorizedAccessException("Admin identifier not found in token.");
-
-            await _adminService.DisableUserAsync(adminId, id, dto.Reason, cancellationToken);
-            return Ok(ApiResponse<object?>.SuccessResponse(null, "User disabled successfully."));
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
+        var adminId = RequireAdminId();
+        await _adminService.DisableUserAsync(adminId, id, dto.Reason, cancellationToken);
+        return Ok(ApiResponse<object?>.Ok(null, "User disabled successfully."));
     }
 
     [HttpPost("users/{id}/enable")]
@@ -127,87 +67,41 @@ public class AdminController : ControllerBase
         [FromRoute] string id,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                          ?? throw new UnauthorizedAccessException("Admin identifier not found in token.");
-
-            await _adminService.EnableUserAsync(adminId, id, cancellationToken);
-            return Ok(ApiResponse<object?>.SuccessResponse(null, "User enabled successfully."));
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
+        var adminId = RequireAdminId();
+        await _adminService.EnableUserAsync(adminId, id, cancellationToken);
+        return Ok(ApiResponse<object?>.Ok(null, "User enabled successfully."));
     }
-
-
 
     [HttpGet("analytics/overview")]
     public async Task<IActionResult> GetAnalyticsOverview(CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _adminService.GetAnalyticsOverviewAsync(cancellationToken);
-            return Ok(ApiResponse<AdminAnalyticsOverviewDto>.SuccessResponse(result));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
+        var result = await _adminService.GetAnalyticsOverviewAsync(cancellationToken);
+        return Ok(ApiResponse<AdminAnalyticsOverviewDto>.Ok(result));
     }
-
-
-
 
     [HttpGet("analytics/timeseries")]
     public async Task<IActionResult> GetAnalyticsTimeseries(
-    [FromQuery] string metric,
-    [FromQuery] DateTimeOffset? from = null,
-    [FromQuery] DateTimeOffset? to = null,
-    CancellationToken cancellationToken = default)
+        [FromQuery] string metric,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? to = null,
+        CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _adminService.GetAnalyticsTimeseriesAsync(metric, from, to, cancellationToken);
-            return Ok(ApiResponse<AdminAnalyticsTimeseriesDto>.SuccessResponse(result));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
+        var result = await _adminService.GetAnalyticsTimeseriesAsync(metric, from, to, cancellationToken);
+        return Ok(ApiResponse<AdminAnalyticsTimeseriesDto>.Ok(result));
     }
 
     [HttpGet("users")]
     public async Task<IActionResult> GetUsers(
         [FromQuery] string? role = null,
         [FromQuery] bool? isActive = null,
+        [FromQuery] string? status = null,
         [FromQuery] string? search = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _adminService.GetUsersAsync(role, isActive.ToString().ToLower(), search, page, pageSize, cancellationToken);
-            return Ok(ApiResponse<PagedResult<AdminUserDto>>.SuccessResponse(result));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
+        var result = await _adminService.GetUsersAsync(role, isActive, status, search, page, pageSize, cancellationToken);
+        return Ok(ApiResponse<PagedResult<AdminUserDto>>.Ok(result));
     }
 
     [HttpGet("audit-logs")]
@@ -220,20 +114,22 @@ public class AdminController : ControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _adminService.GetAuditLogsAsync(action, adminId, from, to, page, pageSize, cancellationToken);
-            return Ok(ApiResponse<PagedResult<AuditLogDto>>.SuccessResponse(result));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
-        }
+        var result = await _adminService.GetAuditLogsAsync(adminId, action, from, to, page, pageSize, cancellationToken);
+        return Ok(ApiResponse<PagedResult<AuditLogDto>>.Ok(result));
     }
 
+    [HttpPut("users/{userId}/role/{role}")]
+    public async Task<IActionResult> UpdateUserRole(
+        string userId,
+        string role,
+        CancellationToken cancellationToken)
+    {
+        var adminId = RequireAdminId();
+        await _adminService.UpdateUserRoleAsync(adminId, userId, role, cancellationToken);
+        return NoContent();
+    }
 
+    private string RequireAdminId() =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new UnauthorizedAccessException("Admin identifier not found in token.");
 }

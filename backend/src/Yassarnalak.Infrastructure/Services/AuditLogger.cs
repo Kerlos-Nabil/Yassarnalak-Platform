@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
 using Yassarnalak.Domain.Interfaces;
 using Yassarnalak.Infrastructure.Persistence.Context;
@@ -33,6 +31,7 @@ public class AuditLogger : IAuditLogger
             CreatedAt = DateTimeOffset.UtcNow
         };
 
+        // Staged on the shared scoped DbContext so callers persist entity + audit entry together via IUnitOfWork.
         await _context.AuditLogEntries.AddAsync(entry, cancellationToken);
     }
 }

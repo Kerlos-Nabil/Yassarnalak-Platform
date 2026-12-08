@@ -1,6 +1,4 @@
- 
- 
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { Landing } from './pages/Landing';
@@ -20,6 +18,7 @@ import { AskQuestionPage } from './pages/AskQuestionPage';
 import { MyQuestionsPage } from './pages/MyQuestionsPage';
 import { SpecialistQuestionsPage } from './pages/SpecialistQuestionsPage';
 import { ParentProfile } from './pages/ParentProfile';
+import { Leaderboard } from './pages/Leaderboard';
 import { PendingReview } from './pages/PendingReview';
 import { ResetPassword } from './pages/ResetPassword';
 import { ChangePassword } from './pages/ChangePassword';
@@ -92,6 +91,15 @@ export function App() {
                 element={
                   <RequireAuth roles={['parent']}>
                     <ParentProfile />
+                  </RequireAuth>
+                }
+              />
+
+              <Route
+                path="/leaderboard"
+                element={
+                  <RequireAuth roles={['parent', 'doctor', 'specialist']}>
+                    <Leaderboard />
                   </RequireAuth>
                 }
               />
@@ -209,4 +217,3 @@ export function App() {
     </AuthProvider>
   );
 }
-

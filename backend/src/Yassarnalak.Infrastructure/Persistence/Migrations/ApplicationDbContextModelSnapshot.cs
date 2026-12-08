@@ -284,6 +284,8 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
 
+                    b.HasIndex("IsActive", "Status", "CreatedAt");
+
                     b.ToTable("AspNetUsers", (string)null);
 
                     b.UseTptMappingStrategy();
@@ -341,31 +343,43 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Yassarnalak.Domain.Entities.AuditLogEntry", b =>
                 {
                     b.Property<string>("Id")
+                        .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Action")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("AdminId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Details")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("TargetId")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("TargetType")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
 
-                    b.ToTable("AuditLogEntries");
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("TargetType", "TargetId");
+
+                    b.ToTable("AuditLogEntries", (string)null);
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Booking", b =>
@@ -520,7 +534,9 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AudioFileId")
-                        .HasDatabaseName("ix_exercise_audio_file_id");
+                        .IsUnique()
+                        .HasDatabaseName("ix_exercise_audio_file_id")
+                        .HasFilter("[audio_file_id] IS NOT NULL");
 
                     b.HasIndex("TemplateId");
 
@@ -737,6 +753,12 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("birth_date");
 
+                    b.Property<int>("CurrentStreak")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("current_streak");
+
                     b.Property<string>("DoctorId")
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)")
@@ -748,11 +770,21 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(10)")
                         .HasColumnName("gender");
 
+                    b.Property<DateOnly?>("LastActivityDate")
+                        .HasColumnType("date")
+                        .HasColumnName("last_activity_date");
+
                     b.Property<string>("LearningDifficulty")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasColumnName("learning_difficulty");
+
+                    b.Property<int>("LongestStreak")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("longest_streak");
 
                     b.Property<string>("Nickname")
                         .HasMaxLength(50)
@@ -765,6 +797,12 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(450)")
                         .HasColumnName("parent_id");
 
+                    b.Property<int>("Points")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("points");
+
                     b.Property<string>("SpecialistId")
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)")
@@ -776,7 +814,17 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SpecialistId");
 
-                    b.ToTable("child", (string)null);
+                    b.HasIndex("Points", "CurrentStreak", "LongestStreak")
+                        .HasDatabaseName("IX_child_leaderboard");
+
+                    b.ToTable("child", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Child_CurrentStreak_NonNegative", "[current_streak] >= 0");
+
+                            t.HasCheckConstraint("CK_Child_LongestStreak_NonNegative", "[longest_streak] >= 0");
+
+                            t.HasCheckConstraint("CK_Child_Points_NonNegative", "[points] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
@@ -813,7 +861,8 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("price");
 
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
@@ -830,7 +879,8 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnName("reviewed_by");
 
                     b.Property<string>("SlotsJson")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("slots_json");
 
                     b.Property<string>("Specialty")
                         .IsRequired()
@@ -847,14 +897,26 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnName("verification_status");
 
                     b.Property<string>("WorkDaysJson")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("work_days_json");
 
                     b.Property<string>("Workplace")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)")
                         .HasColumnName("workplace");
 
-                    b.ToTable("doctor", (string)null);
+                    b.HasIndex("ReviewedBy")
+                        .HasDatabaseName("ix_doctor_reviewed_by");
+
+                    b.HasIndex("VerificationStatus")
+                        .HasDatabaseName("ix_doctor_verification_status");
+
+                    b.ToTable("doctor", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_doctor_avg_rating_range", "[avg_rating] IS NULL OR ([avg_rating] >= 0 AND [avg_rating] <= 5)");
+
+                            t.HasCheckConstraint("CK_doctor_price_non_negative", "[price] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
@@ -929,7 +991,16 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(150)")
                         .HasColumnName("workplace");
 
-                    b.ToTable("specialist", (string)null);
+                    b.HasIndex("ReviewedBy")
+                        .HasDatabaseName("ix_specialist_reviewed_by");
+
+                    b.HasIndex("VerificationStatus")
+                        .HasDatabaseName("ix_specialist_verification_status");
+
+                    b.ToTable("specialist", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_specialist_avg_rating_range", "[avg_rating] IS NULL OR ([avg_rating] >= 0 AND [avg_rating] <= 5)");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -1055,7 +1126,7 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>
                 {
                     b.HasOne("Yassarnalak.Domain.Entities.Specialist", "Specialist")
-                        .WithMany()
+                        .WithMany("Exercises")
                         .HasForeignKey("SpecialistId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
@@ -1291,6 +1362,8 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                     b.Navigation("Answers");
 
                     b.Navigation("Children");
+
+                    b.Navigation("Exercises");
                 });
 #pragma warning restore 612, 618
         }

@@ -9,7 +9,11 @@ public class DoctorConfiguration : IEntityTypeConfiguration<Doctor>
 {
     public void Configure(EntityTypeBuilder<Doctor> builder)
     {
-        builder.ToTable("doctor");
+        builder.ToTable("doctor", t =>
+        {
+            t.HasCheckConstraint("CK_doctor_price_non_negative", "[price] >= 0");
+            t.HasCheckConstraint("CK_doctor_avg_rating_range", "[avg_rating] IS NULL OR ([avg_rating] >= 0 AND [avg_rating] <= 5)");
+        });
 
         builder.Property(d => d.Specialty)
             .HasColumnName("specialty")
@@ -62,7 +66,20 @@ public class DoctorConfiguration : IEntityTypeConfiguration<Doctor>
             .HasPrecision(3, 2);
 
         builder.Property(d => d.Price)
+            .HasColumnName("price")
             .HasPrecision(18, 2);
+
+        builder.Property(d => d.WorkDaysJson)
+            .HasColumnName("work_days_json");
+
+        builder.Property(d => d.SlotsJson)
+            .HasColumnName("slots_json");
+
+        builder.HasIndex(d => d.VerificationStatus)
+            .HasDatabaseName("ix_doctor_verification_status");
+
+        builder.HasIndex(d => d.ReviewedBy)
+            .HasDatabaseName("ix_doctor_reviewed_by");
 
         builder.HasMany(d => d.Children)
             .WithOne(c => c.Doctor)

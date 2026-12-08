@@ -1,5 +1,4 @@
  
-import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { LogInIcon, LogOutIcon } from 'lucide-react';
 import { Logo } from '../ui/Logo';
@@ -21,6 +20,7 @@ export function AccountHeader() {
   if (user?.role === 'parent') {
     links.push(
       { to: '/profile', label: 'بروفايلي' },
+      { to: '/leaderboard', label: 'المتصدرون' },
       { to: '/doctors', label: 'الأطباء' },
       { to: '/community', label: 'المجتمع' },
       { to: '/community/my-questions', label: 'أسئلتي' }
@@ -31,6 +31,7 @@ export function AccountHeader() {
         to: homePathFor(user),
         label: user.status === 'approved' ? 'حالاتي' : 'حالة الطلب',
       },
+      { to: '/leaderboard', label: 'المتصدرون' },
       { to: '/doctors', label: 'الأطباء' },
       ...(user.status === 'approved'
         ? [{ to: '/community', label: 'المجتمع' }]
@@ -42,6 +43,7 @@ export function AccountHeader() {
         to: homePathFor(user),
         label: user.status === 'approved' ? 'لوحة المتابعة' : 'حالة الطلب',
       },
+      { to: '/leaderboard', label: 'المتصدرون' },
       { to: '/doctors', label: 'الأطباء' },
       ...(user.status === 'approved'
         ? [

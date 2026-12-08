@@ -10,4 +10,10 @@ public interface IChildAccessChecker
 
     /// <summary>Rule 4: the professional has an ACTIVE link to the child.</summary>
     Task<bool> IsLinkedAsync(string professionalId, string childId, CancellationToken ct = default);
+
+    /// <summary>Batch Rule 4 check: returns the subset of childIds actively linked to the professional.</summary>
+    Task<HashSet<string>> GetLinkedChildIdsAsync(
+        string professionalId,
+        IReadOnlyCollection<string> childIds,
+        CancellationToken ct = default);
 }

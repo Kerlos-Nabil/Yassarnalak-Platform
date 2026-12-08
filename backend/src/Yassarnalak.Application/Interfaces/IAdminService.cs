@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Yassarnalak.Application.DTOs;
@@ -24,12 +24,13 @@ namespace Yassarnalak.Application.Interfaces
             CancellationToken cancellationToken = default);
 
         Task<PagedResult<AdminUserDto>> GetUsersAsync(
-    string? role,
-    string? status,
-    string? search,
-    int page = 1,
-    int pageSize = 12,
-    CancellationToken cancellationToken = default);
+            string? role,
+            bool? isActive,
+            string? status,
+            string? search,
+            int page = 1,
+            int pageSize = 12,
+            CancellationToken cancellationToken = default);
 
 
 
@@ -64,6 +65,14 @@ namespace Yassarnalak.Application.Interfaces
     DateTimeOffset? from = null,
     DateTimeOffset? to = null,
     CancellationToken cancellationToken = default);
+
+
+        Task UpdateUserRoleAsync(
+    string adminId,
+    string targetUserId,
+    string newRole,
+    CancellationToken cancellationToken = default);
+
 
     }
 }

@@ -1,4 +1,5 @@
 using Yassarnalak.Domain.Enums;
+using Yassarnalak.Domain.Exceptions;
 
 namespace Yassarnalak.Domain.Entities;
 
@@ -31,4 +32,27 @@ public class Booking
     public Child Child { get; set; } = null!;
 
     public Doctor Doctor { get; set; } = null!;
+
+    public void Cancel(DateTimeOffset now)
+    {
+        if (Status != BookingStatus.Confirmed)
+        {
+            throw new ConflictException($"Only confirmed bookings can be cancelled (current status: {Status}).");
+        }
+
+        Status = BookingStatus.Cancelled;
+        CancelledAt = now;
+        UpdatedAt = now;
+    }
+
+    public void MarkExamined(DateTimeOffset now)
+    {
+        if (Status != BookingStatus.Confirmed)
+        {
+            throw new ConflictException($"Only confirmed bookings can be marked as examined (current status: {Status}).");
+        }
+
+        Status = BookingStatus.Examined;
+        UpdatedAt = now;
+    }
 }

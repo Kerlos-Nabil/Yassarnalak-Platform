@@ -81,11 +81,4 @@ public static class CommunityInputValidator
 
         return normalized;
     }
-
-    public static (int Page, int PageSize) NormalizePagination(int page, int pageSize)
-    {
-        var normalizedPage = page < 1 ? 1 : page;
-        var normalizedPageSize = pageSize < 1 ? 12 : Math.Min(pageSize, 50);
-        return (normalizedPage, normalizedPageSize);
-    }
 }

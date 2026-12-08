@@ -9,7 +9,10 @@ public class SpecialistConfiguration : IEntityTypeConfiguration<Specialist>
 {
     public void Configure(EntityTypeBuilder<Specialist> builder)
     {
-        builder.ToTable("specialist");
+        builder.ToTable("specialist", t =>
+        {
+            t.HasCheckConstraint("CK_specialist_avg_rating_range", "[avg_rating] IS NULL OR ([avg_rating] >= 0 AND [avg_rating] <= 5)");
+        });
 
         builder.Property(s => s.Specialization)
             .HasColumnName("specialization")
@@ -52,6 +55,12 @@ public class SpecialistConfiguration : IEntityTypeConfiguration<Specialist>
         builder.Property(s => s.AvgRating)
             .HasColumnName("avg_rating")
             .HasPrecision(3, 2);
+
+        builder.HasIndex(s => s.VerificationStatus)
+            .HasDatabaseName("ix_specialist_verification_status");
+
+        builder.HasIndex(s => s.ReviewedBy)
+            .HasDatabaseName("ix_specialist_reviewed_by");
 
         builder.HasMany(s => s.Children)
             .WithOne(c => c.Specialist)

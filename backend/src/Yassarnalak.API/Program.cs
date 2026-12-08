@@ -6,11 +6,9 @@ using Yassarnalak.Application.Common.Models;
 
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Application.Services;
-using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Infrastructure.DependencyInjection;
 using Yassarnalak.Infrastructure.Persistence.Seed;
 using Yassarnalak.Infrastructure.Services.Development;
-using Yassarnalak.Infrastructure.Persistence.Seed;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,7 +16,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddScoped<IAdminService, AdminService>();
-builder.Services.AddControllers();
 builder.Services.AddDataProtection();
 
 
@@ -29,8 +26,6 @@ if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddDevelopmentFakes();
 }
-builder.Services.AddScoped<IAdminService, AdminService>();
-builder.Services.AddControllers();
 
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()

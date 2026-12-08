@@ -1,34 +1,46 @@
+
+
+using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
-using System.Text;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
 using Yassarnalak.Domain.Interfaces;
 using Yassarnalak.Infrastructure.Persistence.Context;
 using Yassarnalak.Infrastructure.Repositories;
 using Yassarnalak.Infrastructure.Services;
+
 namespace Yassarnalak.Infrastructure.DependencyInjection;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructureServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        var connectionString =
+            configuration.GetConnectionString("DefaultConnection");
+
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "Connection string 'DefaultConnection' was not found. " +
+                "Please check appsettings.json."
+            );
+        }
 
         services.AddDbContext<ApplicationDbContext>(options =>
-        {
-            if (!string.IsNullOrWhiteSpace(connectionString))
-            {
-                options.UseSqlServer(connectionString);
-            }
-        });
+            options.UseSqlServer(connectionString)
+        );
 
-        services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
-        services.AddDataProtection();
+        services.AddScoped<IApplicationDbContext>(provider =>
+            provider.GetRequiredService<ApplicationDbContext>()
+        );
+
         services.AddIdentityCore<ApplicationUser>(options =>
         {
             options.User.RequireUniqueEmail = false;
@@ -42,39 +54,70 @@ public static class DependencyInjection
         .AddDefaultTokenProviders();
 
         services.AddScoped<IDoctorRepository, DoctorRepository>();
+
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
-
         services.AddScoped<IAuditLogger, AuditLogger>();
+
         var jwtSecret = configuration["Jwt:SecretKey"];
-        if (!string.IsNullOrWhiteSpace(jwtSecret))
+
+        if (string.IsNullOrWhiteSpace(jwtSecret))
         {
-            services.AddAuthentication(options =>
-            {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            })
-            .AddJwtBearer(options =>
-            {
-                options.RequireHttpsMetadata = false;
-                options.SaveToken = true;
-                options.TokenValidationParameters = new TokenValidationParameters
+            throw new InvalidOperationException(
+                "JWT SecretKey is missing. Please configure Jwt:SecretKey."
+            );
+        }
+
+        var keyBytes = Encoding.UTF8.GetBytes(jwtSecret);
+
+        if (keyBytes.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "JWT SecretKey must be at least 32 bytes for HS256."
+            );
+        }
+
+        services.AddAuthentication(options =>
+        {
+            options.DefaultAuthenticateScheme =
+                JwtBearerDefaults.AuthenticationScheme;
+
+            options.DefaultChallengeScheme =
+                JwtBearerDefaults.AuthenticationScheme;
+        })
+        .AddJwtBearer(options =>
+        {
+            options.RequireHttpsMetadata = false;
+            options.SaveToken = true;
+
+            options.TokenValidationParameters =
+                new TokenValidationParameters
                 {
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
-                    ValidateIssuer = !string.IsNullOrWhiteSpace(configuration["Jwt:Issuer"]),
+                    IssuerSigningKey = new SymmetricSecurityKey(keyBytes),
+
+                    ValidateIssuer =
+                        !string.IsNullOrWhiteSpace(configuration["Jwt:Issuer"]),
+
                     ValidIssuer = configuration["Jwt:Issuer"],
-                    ValidateAudience = !string.IsNullOrWhiteSpace(configuration["Jwt:Audience"]),
+
+                    ValidateAudience =
+                        !string.IsNullOrWhiteSpace(configuration["Jwt:Audience"]),
+
                     ValidAudience = configuration["Jwt:Audience"],
+
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.Zero
                 };
-            });
+        });
 
-            services.AddAuthorization();
-        }
+        services.AddAuthorization();
 
         return services;
     }
 }
+
+
+
+

@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
@@ -9,18 +8,18 @@ namespace Yassarnalak.Application.Services;
 
 public class AuthService : IAuthService
 {
-    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IIdentityService _identityService;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
     private readonly IPasswordResetNotifier _passwordResetNotifier;
     private readonly IConfiguration _configuration;
 
     public AuthService(
-        UserManager<ApplicationUser> userManager,
+        IIdentityService identityService,
         IJwtTokenGenerator jwtTokenGenerator,
         IPasswordResetNotifier passwordResetNotifier,
         IConfiguration configuration)
     {
-        _userManager = userManager;
+        _identityService = identityService;
         _jwtTokenGenerator = jwtTokenGenerator;
         _passwordResetNotifier = passwordResetNotifier;
         _configuration = configuration;
@@ -28,11 +27,9 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponseDto> LoginAsync(LoginDto dto, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var user = await _userManager.FindByEmailAsync(dto.EmailOrUserName)
-            ?? await _userManager.FindByNameAsync(dto.EmailOrUserName);
+        var user = await _identityService.FindByEmailOrUserNameAsync(dto.EmailOrUserName, cancellationToken);
 
-        if (user == null || !await _userManager.CheckPasswordAsync(user, dto.Password))
+        if (user == null || !await _identityService.CheckPasswordAsync(user, dto.Password, cancellationToken))
         {
             throw new UnauthorizedAccessException("Invalid email/username or password.");
         }
@@ -42,10 +39,10 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("This account is inactive or disabled.");
         }
 
-        var roles = await _userManager.GetRolesAsync(user);
+        var roles = await _identityService.GetRolesAsync(user, cancellationToken);
         var token = _jwtTokenGenerator.GenerateToken(user, roles);
 
-        var expiryDays = int.TryParse(_configuration["Jwt:ExpiryDays"], out var days) ? days : 7;
+        var expiryDays = int.TryParse(_configuration["Jwt:ExpiryDays"], out var days) && days > 0 ? days : 7;
         var expiresAt = DateTime.UtcNow.AddDays(expiryDays);
 
         return new AuthResponseDto
@@ -61,15 +58,10 @@ public class AuthService : IAuthService
 
     public async Task<UserProfileDto> GetCurrentUserAsync(string userId, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var user = await _userManager.FindByIdAsync(userId);
+        var user = await _identityService.FindByIdAsync(userId, cancellationToken)
+            ?? throw new KeyNotFoundException("User not found.");
 
-        if (user == null)
-        {
-            throw new KeyNotFoundException("User not found.");
-        }
-
-        var roles = await _userManager.GetRolesAsync(user);
+        var roles = await _identityService.GetRolesAsync(user, cancellationToken);
 
         string? verificationStatus = user switch
         {
@@ -95,58 +87,38 @@ public class AuthService : IAuthService
 
     public async Task ChangePasswordAsync(string userId, ChangePasswordDto dto, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var user = await _userManager.FindByIdAsync(userId);
-        if (user == null)
-        {
-            throw new KeyNotFoundException("User not found.");
-        }
+        var user = await _identityService.FindByIdAsync(userId, cancellationToken)
+            ?? throw new KeyNotFoundException("User not found.");
 
-        var result = await _userManager.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword);
-        if (!result.Succeeded)
-        {
-            var errors = string.Join("; ", result.Errors.Select(e => e.Description));
-            throw new InvalidOperationException($"Password change failed: {errors}");
-        }
+        await _identityService.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword, cancellationToken);
     }
 
     public async Task ForgotPasswordAsync(ForgotPasswordDto dto, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var user = await _userManager.FindByEmailAsync(dto.Email);
+        var user = await _identityService.FindByEmailAsync(dto.Email, cancellationToken);
         if (user == null || !user.IsActive || user.Status != UserStatus.Active || string.IsNullOrWhiteSpace(user.Email))
         {
             return;
         }
 
-        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var token = await _identityService.GeneratePasswordResetTokenAsync(user, cancellationToken);
         await _passwordResetNotifier.SendResetTokenAsync(user.Email, token, cancellationToken);
     }
 
     public async Task ResetPasswordAsync(ResetPasswordDto dto, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var user = await _userManager.FindByEmailAsync(dto.Email);
-        if (user == null)
-        {
-            throw new KeyNotFoundException("User with this email does not exist.");
-        }
+        var user = await _identityService.FindByEmailAsync(dto.Email, cancellationToken)
+            ?? throw new KeyNotFoundException("User with this email does not exist.");
 
-        var result = await _userManager.ResetPasswordAsync(user, dto.Token, dto.NewPassword);
-        if (!result.Succeeded)
-        {
-            var errors = string.Join("; ", result.Errors.Select(e => e.Description));
-            throw new InvalidOperationException($"Password reset failed: {errors}");
-        }
+        await _identityService.ResetPasswordAsync(user, dto.Token, dto.NewPassword, cancellationToken);
     }
 
     public async Task LogoutAsync(string userId, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var user = await _userManager.FindByIdAsync(userId);
+        var user = await _identityService.FindByIdAsync(userId, cancellationToken);
         if (user != null)
         {
-            await _userManager.UpdateSecurityStampAsync(user);
+            await _identityService.UpdateSecurityStampAsync(user, cancellationToken);
         }
     }
 }

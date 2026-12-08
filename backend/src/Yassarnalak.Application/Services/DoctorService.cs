@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
@@ -8,18 +7,11 @@ namespace Yassarnalak.Application.Services;
 
 public class DoctorService : IDoctorService
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<IdentityRole> _roleManager;
-    private readonly IApplicationDbContext _context;
+    private readonly IIdentityService _identityService;
 
-    public DoctorService(
-        UserManager<ApplicationUser> userManager,
-        RoleManager<IdentityRole> roleManager,
-        IApplicationDbContext context)
+    public DoctorService(IIdentityService identityService)
     {
-        _userManager = userManager;
-        _roleManager = roleManager;
-        _context = context;
+        _identityService = identityService;
     }
 
     public async Task CreateDoctorAsync(CreateDoctorDto doctorDto, CancellationToken cancellationToken = default)
@@ -49,7 +41,6 @@ public class DoctorService : IDoctorService
             Bio = doctorDto.Bio?.Trim()
         };
 
-        await IdentityRegistrationHelper.CreateUserWithRoleAsync(
-            _context, _userManager, _roleManager, doctor, doctorDto.Password, "Doctor", cancellationToken);
+        await _identityService.CreateUserWithRoleAsync(doctor, doctorDto.Password, "Doctor", cancellationToken);
     }
 }

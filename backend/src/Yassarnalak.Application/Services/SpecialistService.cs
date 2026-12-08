@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
@@ -8,18 +7,11 @@ namespace Yassarnalak.Application.Services;
 
 public class SpecialistService : ISpecialistService
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<IdentityRole> _roleManager;
-    private readonly IApplicationDbContext _context;
+    private readonly IIdentityService _identityService;
 
-    public SpecialistService(
-        UserManager<ApplicationUser> userManager,
-        RoleManager<IdentityRole> roleManager,
-        IApplicationDbContext context)
+    public SpecialistService(IIdentityService identityService)
     {
-        _userManager = userManager;
-        _roleManager = roleManager;
-        _context = context;
+        _identityService = identityService;
     }
 
     public async Task RegisterSpecialistAsync(CreateSpecialistDto dto, CancellationToken cancellationToken = default)
@@ -47,7 +39,6 @@ public class SpecialistService : ISpecialistService
             Bio = dto.Bio?.Trim()
         };
 
-        await IdentityRegistrationHelper.CreateUserWithRoleAsync(
-            _context, _userManager, _roleManager, specialist, dto.Password, "Specialist", cancellationToken);
+        await _identityService.CreateUserWithRoleAsync(specialist, dto.Password, "Specialist", cancellationToken);
     }
 }

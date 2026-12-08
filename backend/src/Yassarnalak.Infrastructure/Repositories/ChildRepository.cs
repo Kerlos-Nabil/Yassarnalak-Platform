@@ -34,4 +34,8 @@ public class ChildRepository : IChildRepository
         _context.Children
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == childId && c.ParentId == parentId && c.IsActive, cancellationToken);
+
+    public Task<Child?> GetByIdTrackedAsync(string childId, CancellationToken cancellationToken = default) =>
+        _context.Children
+            .FirstOrDefaultAsync(c => c.Id == childId && c.IsActive, cancellationToken);
 }

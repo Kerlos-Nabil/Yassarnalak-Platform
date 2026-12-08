@@ -45,7 +45,7 @@ public class AssignmentsController : ControllerBase
 
     // #48
     [HttpGet("children/{childId}/assignments")]
-    [Authorize(Roles = "Parent,Specialist,Doctor")]
+    [Authorize(Roles = "Parent,Specialist,Doctor,Child")]
     public async Task<IActionResult> GetForChild(
         string childId,
         [FromQuery] AssignmentStatus? status,
@@ -59,5 +59,20 @@ public class AssignmentsController : ControllerBase
             ct);
 
         return Ok(ApiResponse<List<ChildAssignmentDto>>.Ok(assignments));
+    }
+
+    [HttpPost("assignments/{assignmentId:guid}/submit")]
+    [Authorize(Roles = "Child,Parent")]
+    public async Task<IActionResult> Submit(
+        Guid assignmentId,
+        CancellationToken ct)
+    {
+        var result = await _assignmentService.SubmitAsync(
+            CurrentUserId,
+            CurrentRole,
+            assignmentId,
+            ct);
+
+        return Ok(ApiResponse<SubmitAssignmentResultDto>.Ok(result));
     }
 }

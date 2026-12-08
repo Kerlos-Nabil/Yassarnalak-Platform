@@ -65,4 +65,10 @@ public class AssignmentRepository : IAssignmentRepository
             })
             .ToListAsync(cancellationToken);
     }
+
+    public Task<Assignment?> GetByIdTrackedAsync(
+        Guid assignmentId,
+        CancellationToken cancellationToken = default) =>
+        _context.Assignments
+            .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
 }

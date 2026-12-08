@@ -11,4 +11,6 @@ public interface IChildRepository
     Task<Child?> GetActiveOwnedByIdAsync(string childId, string parentId, CancellationToken cancellationToken = default);
 
     Task<Child?> GetActiveOwnedByIdReadOnlyAsync(string childId, string parentId, CancellationToken cancellationToken = default);
+
+    Task<Child?> GetByIdTrackedAsync(string childId, CancellationToken cancellationToken = default);
 }

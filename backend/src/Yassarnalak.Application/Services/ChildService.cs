@@ -178,7 +178,10 @@ public class ChildService : IChildService
         LearningDifficulty = child.LearningDifficulty,
         IsActive = child.IsActive,
         Username = child.UserName ?? string.Empty,
-        Avatar = child.Avatar
+        Avatar = child.Avatar,
+        Points = child.Points,
+        CurrentStreak = child.CurrentStreak,
+        LongestStreak = child.LongestStreak
     };
 
     private static string CalculateAgeText(DateOnly birthDate)

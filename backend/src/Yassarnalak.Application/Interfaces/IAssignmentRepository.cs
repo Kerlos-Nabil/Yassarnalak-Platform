@@ -17,4 +17,8 @@ public interface IAssignmentRepository
         string childId,
         AssignmentStatus? status,
         CancellationToken cancellationToken = default);
+
+    Task<Assignment?> GetByIdTrackedAsync(
+        Guid assignmentId,
+        CancellationToken cancellationToken = default);
 }

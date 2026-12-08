@@ -61,7 +61,7 @@ public class CommunityQuestionService : ICommunityQuestionService
         CancellationToken ct = default)
     {
         var parent = await RequireActiveParentAsync(userId, ct);
-        var (normalizedPage, normalizedPageSize) = CommunityInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var (items, totalCount) = await _community.GetMyQuestionsPageAsync(
             parent.Id, normalizedPage, normalizedPageSize, ct);
@@ -78,7 +78,7 @@ public class CommunityQuestionService : ICommunityQuestionService
     {
         await RequireVerifiedSpecialistAsync(userId, ct);
         var normalizedCategory = CommunityInputValidator.ValidateOptionalCategory(category);
-        var (normalizedPage, normalizedPageSize) = CommunityInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var (items, totalCount) = await _community.GetOpenQuestionsPageAsync(
             normalizedCategory, normalizedPage, normalizedPageSize, ct);
@@ -175,7 +175,7 @@ public class CommunityQuestionService : ICommunityQuestionService
         CancellationToken ct = default)
     {
         var specialist = await RequireVerifiedSpecialistAsync(userId, ct);
-        var (normalizedPage, normalizedPageSize) = CommunityInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var (items, totalCount) = await _community.GetMyAnsweredQuestionsPageAsync(
             specialist.Id, specialist.FullName, normalizedPage, normalizedPageSize, ct);
@@ -252,7 +252,7 @@ public class CommunityQuestionService : ICommunityQuestionService
     {
         var isParent = await RequireCommunityAccessAsync(userId, role, allowVerifiedDoctor: false, ct);
         var normalizedCommunity = CommunityInputValidator.ValidateOptionalCategory(community, "community");
-        var (normalizedPage, normalizedPageSize) = CommunityInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var (items, totalCount) = await _community.GetPublicFeedPageAsync(
             normalizedCommunity, userId, isParent, normalizedPage, normalizedPageSize, ct);

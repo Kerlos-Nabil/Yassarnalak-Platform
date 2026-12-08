@@ -118,7 +118,7 @@ public class BookingService : IBookingService
         CancellationToken ct = default)
     {
         var parent = await RequireActiveParentAsync(parentUserId, ct);
-        var (normalizedPage, normalizedPageSize) = BookingInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var (items, totalCount) = await _bookings.GetParentBookingsPageAsync(
             parent.Id, status, normalizedPage, normalizedPageSize, ct);
@@ -135,7 +135,7 @@ public class BookingService : IBookingService
         CancellationToken ct = default)
     {
         var doctor = await RequireApprovedDoctorAsync(doctorUserId, ct);
-        var (normalizedPage, normalizedPageSize) = BookingInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var (items, totalCount) = await _bookings.GetDoctorBookingsPageAsync(
             doctor.Id, status, date, normalizedPage, normalizedPageSize, ct);

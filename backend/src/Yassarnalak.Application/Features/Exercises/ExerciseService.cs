@@ -10,8 +10,6 @@ namespace Yassarnalak.Application.Features.Exercises;
 
 public class ExerciseService : IExerciseService
 {
-    private const int DefaultPageSize = 12;
-    private const int MaxPageSize = 50;
     private const string AudioFolder = "exercise-audio";
 
     private readonly IExerciseRepository _exercises;
@@ -65,10 +63,7 @@ public class ExerciseService : IExerciseService
         ExerciseListQuery query,
         CancellationToken ct = default)
     {
-        var page = Math.Max(query.Page, 1);
-        var pageSize = query.PageSize <= 0
-            ? DefaultPageSize
-            : Math.Min(query.PageSize, MaxPageSize);
+        var (page, pageSize) = PaginationDefaults.Normalize(query.Page, query.PageSize);
 
         var (items, totalCount) = await _exercises.ListMineAsync(specialistId, query, page, pageSize, ct);
 

@@ -35,7 +35,7 @@ public class DoctorDirectoryService : IDoctorDirectoryService
         int pageSize = 12,
         CancellationToken ct = default)
     {
-        var (normalizedPage, normalizedPageSize) = BookingInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var (doctors, totalCount) = await _doctors.GetApprovedPageAsync(
             governorate, area, specialty, search, sort, normalizedPage, normalizedPageSize, ct);

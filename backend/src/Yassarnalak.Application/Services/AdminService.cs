@@ -28,8 +28,7 @@ public class AdminService : IAdminService
         int pageSize = 12,
         CancellationToken cancellationToken = default)
     {
-        page = page < 1 ? 1 : page;
-        pageSize = pageSize < 1 ? 12 : Math.Min(pageSize, 50);
+        (page, pageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         VerificationStatus? parsedStatus = null;
         if (!string.IsNullOrWhiteSpace(status))
@@ -146,8 +145,7 @@ public class AdminService : IAdminService
         int pageSize = 12,
         CancellationToken cancellationToken = default)
     {
-        page = page < 1 ? 1 : page;
-        pageSize = pageSize < 1 ? 12 : Math.Min(pageSize, 50);
+        (page, pageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         UserStatus? parsedStatus = null;
         if (!string.IsNullOrWhiteSpace(status))
@@ -227,8 +225,7 @@ public class AdminService : IAdminService
         int pageSize = 12,
         CancellationToken cancellationToken = default)
     {
-        page = page < 1 ? 1 : page;
-        pageSize = pageSize < 1 ? 12 : Math.Min(pageSize, 50);
+        (page, pageSize) = PaginationDefaults.Normalize(page, pageSize);
 
         return _adminRepository.GetAuditLogsPageAsync(adminId, action, from, to, page, pageSize, cancellationToken);
     }

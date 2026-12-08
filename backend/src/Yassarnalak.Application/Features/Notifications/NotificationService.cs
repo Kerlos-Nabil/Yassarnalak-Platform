@@ -7,9 +7,6 @@ namespace Yassarnalak.Application.Features.Notifications;
 
 public class NotificationService : INotificationService
 {
-    private const int DefaultPageSize = 12;
-    private const int MaxPageSize = 50;
-
     private readonly INotificationRepository _notifications;
     private readonly IUnitOfWork _unitOfWork;
 
@@ -25,10 +22,7 @@ public class NotificationService : INotificationService
         NotificationListQuery query,
         CancellationToken ct = default)
     {
-        var page = Math.Max(query.Page, 1);
-        var pageSize = query.PageSize <= 0
-            ? DefaultPageSize
-            : Math.Min(query.PageSize, MaxPageSize);
+        var (page, pageSize) = PaginationDefaults.Normalize(query.Page, query.PageSize);
 
         var (items, totalCount) = await _notifications.ListForUserAsync(
             userId, query.UnreadOnly, page, pageSize, ct);

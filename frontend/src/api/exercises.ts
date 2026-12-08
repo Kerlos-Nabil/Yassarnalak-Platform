@@ -5,29 +5,29 @@ import type { PagedResult } from '../types/community';
 // Enums
 
 export enum ExerciseStatus {
-  Draft = 0,
-  Published = 1,
-  Archived = 2,
+  Draft = 'draft',
+  Published = 'published',
+  Archived = 'archived',
 }
 
 export enum LearningDifficulty {
-  Unknown = 0,
-  Dyslexia = 1,
-  Dysgraphia = 2,
-  Dyscalculia = 3,
-  Attention = 4,
+  Unknown = 'unknown',
+  Dyslexia = 'dyslexia',
+  Dysgraphia = 'dysgraphia',
+  Dyscalculia = 'dyscalculia',
+  Attention = 'attention',
 }
 
 export enum SkillLevel {
-  Easy = 0,
-  Medium = 1,
-  Hard = 2,
+  Easy = 'easy',
+  Medium = 'medium',
+  Hard = 'hard',
 }
 
 export enum AudioSource {
-  Generate = 0,
-  Upload = 1,
-  None = 2,
+  Generate = 'generate',
+  Upload = 'upload',
+  None = 'none',
 }
 
 // Exercise questions and options

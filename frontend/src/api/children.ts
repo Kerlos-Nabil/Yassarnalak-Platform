@@ -1,5 +1,11 @@
-
 import { apiRequest } from './client';
+
+export type LearningDifficulty =
+  | 'unknown'
+  | 'dyslexia'
+  | 'dysgraphia'
+  | 'dyscalculia'
+  | 'attention';
 
 export interface ChildDto {
   id: string;
@@ -7,17 +13,20 @@ export interface ChildDto {
   birthDate: string;
   ageText: string;
   gender: string;
-  learningDifficulty: number;
+  learningDifficulty: LearningDifficulty;
   isActive: boolean;
   username: string;
   avatar: string | null;
+  points: number;
+  currentStreak: number;
+  longestStreak: number;
 }
 
 export interface CreateChildDto {
   name: string;
   birthDate: string;
   gender: string;
-  learningDifficulty: number;
+  learningDifficulty: LearningDifficulty;
   username: string;
   pin: string;
 }
@@ -25,16 +34,12 @@ export interface CreateChildDto {
 export interface UpdateChildDto {
   name: string;
   birthDate: string;
-  learningDifficulty: number;
+  learningDifficulty: LearningDifficulty;
   avatar?: string | null;
 }
 
 export interface ResetPinDto {
   pin: string;
-}
-
-interface ChildActionResponse {
-  success: boolean;
 }
 
 export const childrenApi = {
@@ -76,7 +81,7 @@ export const childrenApi = {
 
   // #12 Deactivate child
   deactivateChild(id: string) {
-    return apiRequest<ChildActionResponse>(
+    return apiRequest<void>(
       `/api/children/${encodeURIComponent(id)}`,
       {
         method: 'DELETE',
@@ -86,7 +91,7 @@ export const childrenApi = {
 
   // #13 Reset child PIN
   resetPin(id: string, dto: ResetPinDto) {
-    return apiRequest<ChildActionResponse>(
+    return apiRequest<void>(
       `/api/children/${encodeURIComponent(id)}/reset-pin`,
       {
         method: 'POST',

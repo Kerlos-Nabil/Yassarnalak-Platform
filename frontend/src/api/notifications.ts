@@ -5,7 +5,7 @@ import type { PagedResult } from '../types/community';
 
 export interface NotificationDto {
   id: string;
-  type: number;
+  type: string;
   title: string;
   message: string;
   targetType?: string | null;

@@ -1,4 +1,3 @@
-import React from 'react';
 import { CheckCircle2Icon, ClockIcon, FileTextIcon, FlaskConicalIcon, ShieldCheckIcon } from 'lucide-react';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
@@ -13,7 +12,7 @@ const steps = [
 
 export function PendingReview() {
   const { user, approveDemo } = useAuth();
-  if (!user || !user.pro) return null;
+  if (!user) return null;
   if (user.status === 'approved') return <Navigate to={homePathFor(user)} replace />;
   const isDoctor = user.role === 'doctor';
 
@@ -42,26 +41,28 @@ export function PendingReview() {
           </ol>
         </section>
 
-        <section aria-labelledby="docs-title" className="rounded-card border border-line bg-surface p-6 shadow-soft">
-          <h2 id="docs-title" className="text-xl font-bold text-ink">البيانات والمستندات المرسلة</h2>
-          <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div><dt className="text-sm text-ink-soft">التخصص</dt><dd className="font-bold text-ink">{user.pro.specialty}</dd></div>
-            <div><dt className="text-sm text-ink-soft">{isDoctor ? 'رقم القيد بالنقابة' : 'رقم الترخيص'}</dt><dd dir="ltr" className="text-end font-bold text-ink">{user.pro.licenseNo}</dd></div>
-            <div className="sm:col-span-2"><dt className="text-sm text-ink-soft">العيادة / المركز</dt><dd className="font-bold text-ink">{user.pro.workplace}</dd></div>
-          </dl>
-          <ul className="mt-5 flex flex-wrap gap-2">
-            {user.pro.documents.map((d) =>
-            <li key={d} className="inline-flex items-center gap-2 rounded-full border border-line bg-cream px-3 py-1.5 text-sm font-semibold text-ink">
-                <FileTextIcon className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span className="max-w-[220px] truncate">{d}</span>
-              </li>
-            )}
-          </ul>
-          <p className="mt-5 flex items-start gap-2 text-sm text-ink-soft">
-            <ShieldCheckIcon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-            المستندات بتتشاف بس من فريق المراجعة.
-          </p>
-        </section>
+        {user.pro && (
+          <section aria-labelledby="docs-title" className="rounded-card border border-line bg-surface p-6 shadow-soft">
+            <h2 id="docs-title" className="text-xl font-bold text-ink">البيانات والمستندات المرسلة</h2>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div><dt className="text-sm text-ink-soft">التخصص</dt><dd className="font-bold text-ink">{user.pro.specialty}</dd></div>
+              <div><dt className="text-sm text-ink-soft">{isDoctor ? 'رقم القيد بالنقابة' : 'رقم الترخيص'}</dt><dd dir="ltr" className="text-end font-bold text-ink">{user.pro.licenseNo}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-sm text-ink-soft">العيادة / المركز</dt><dd className="font-bold text-ink">{user.pro.workplace}</dd></div>
+            </dl>
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {user.pro.documents.map((d) =>
+              <li key={d} className="inline-flex items-center gap-2 rounded-full border border-line bg-cream px-3 py-1.5 text-sm font-semibold text-ink">
+                  <FileTextIcon className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <span className="max-w-[220px] truncate">{d}</span>
+                </li>
+              )}
+            </ul>
+            <p className="mt-5 flex items-start gap-2 text-sm text-ink-soft">
+              <ShieldCheckIcon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              المستندات بتتشاف بس من فريق المراجعة.
+            </p>
+          </section>
+        )}
 
         <section aria-label="للتجربة فقط" className="rounded-card border-2 border-dashed border-line p-5">
           <p className="flex items-center gap-2 font-bold text-ink">

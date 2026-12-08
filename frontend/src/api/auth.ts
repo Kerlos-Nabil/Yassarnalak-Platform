@@ -86,11 +86,6 @@ interface RegisterDoctorInput extends RegisterBaseInput {
   clinicName: string | null;
 }
 
-interface ForgotPasswordResponse {
-  message: string;
-  resetToken: string;
-}
-
 export const authApi = {
   async login(
     emailOrUserName: string,
@@ -161,8 +156,8 @@ export const authApi = {
   // Forgot Password
   forgotPassword(
     email: string
-  ): Promise<ForgotPasswordResponse> {
-    return apiRequest<ForgotPasswordResponse>(
+  ): Promise<void> {
+    return apiRequest<void>(
       '/api/auth/forgot-password',
       {
         method: 'POST',

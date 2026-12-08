@@ -2,9 +2,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../api/auth';
+import { homePathFor, useAuth } from '../auth/AuthContext';
 
 export function ChangePassword() {
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const backPath = homePathFor(user);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -50,7 +53,7 @@ export function ChangePassword() {
       setConfirmPassword('');
 
       setTimeout(() => {
-        navigate('/login');
+        navigate(backPath);
       }, 2000);
     } catch (err) {
       setError(
@@ -175,10 +178,10 @@ export function ChangePassword() {
 
         <div className="mt-6 text-center">
           <Link
-            to="/login"
+            to={backPath}
             className="text-primary hover:underline"
           >
-            العودة لتسجيل الدخول
+            العودة إلى حسابي
           </Link>
         </div>
       </div>

@@ -1,16 +1,12 @@
-
- 
- 
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { authApi } from '../api/auth';
 
 export function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const navigate = useNavigate();
+  const [sent, setSent] = useState(false);
 
   const handleSubmit = async (
     e: React.FormEvent<HTMLFormElement>
@@ -26,16 +22,11 @@ export function ForgotPassword() {
 
     setLoading(true);
     setError('');
+    setSent(false);
 
     try {
-      const response = await authApi.forgotPassword(normalizedEmail);
-
-      const params = new URLSearchParams({
-        email: normalizedEmail,
-        token: response.resetToken,
-      });
-
-      navigate(`/reset-password?${params.toString()}`);
+      await authApi.forgotPassword(normalizedEmail);
+      setSent(true);
     } catch (err) {
       setError(
         err instanceof Error
@@ -58,48 +49,66 @@ export function ForgotPassword() {
           اكتبي البريد الإلكتروني المرتبط بحسابك لاستعادة كلمة المرور.
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="forgot-email"
-              className="mb-2 block text-sm font-medium text-ink"
-            >
-              البريد الإلكتروني
-            </label>
-
-            <input
-              id="forgot-email"
-              dir="ltr"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setError('');
-              }}
-              required
-              placeholder="example@email.com"
-              className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-primary"
-            />
-          </div>
-
-          {error && (
+        {sent ? (
+          <div className="space-y-4 text-center">
             <p
-              role="alert"
-              className="rounded-xl bg-red-50 p-3 text-sm text-red-600"
+              role="status"
+              className="rounded-xl bg-green-50 p-4 text-sm font-medium text-green-700"
             >
-              {error}
+              إذا كان البريد الإلكتروني مسجلًا لدينا، تم إرسال رمز إعادة تعيين كلمة المرور إليه.
             </p>
-          )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-white disabled:opacity-60"
-          >
-            {loading ? 'جاري الإرسال...' : 'إرسال'}
-          </button>
-        </form>
+            <Link
+              to={`/reset-password?email=${encodeURIComponent(email.trim())}`}
+              className="block w-full rounded-xl bg-primary px-4 py-3 font-semibold text-white"
+            >
+              إدخال رمز إعادة التعيين
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label
+                htmlFor="forgot-email"
+                className="mb-2 block text-sm font-medium text-ink"
+              >
+                البريد الإلكتروني
+              </label>
+
+              <input
+                id="forgot-email"
+                dir="ltr"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError('');
+                }}
+                required
+                placeholder="example@email.com"
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-primary"
+              />
+            </div>
+
+            {error && (
+              <p
+                role="alert"
+                className="rounded-xl bg-red-50 p-3 text-sm text-red-600"
+              >
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-white disabled:opacity-60"
+            >
+              {loading ? 'جاري الإرسال...' : 'إرسال'}
+            </button>
+          </form>
+        )}
 
         <div className="mt-6 text-center">
           <Link

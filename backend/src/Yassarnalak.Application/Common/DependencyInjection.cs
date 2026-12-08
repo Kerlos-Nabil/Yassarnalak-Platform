@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<ISpecialistService, SpecialistService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IChildService, ChildService>();
+        services.AddScoped<IAdminService, AdminService>();
 
         services.AddScoped<IExerciseTemplateService, ExerciseTemplateService>();
         services.AddScoped<ICommunityQuestionService, CommunityQuestionService>();

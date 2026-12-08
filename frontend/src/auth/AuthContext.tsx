@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 
 import type { Role } from '../data/signup';
+export type UserRole = Role | 'admin';
 import { normalizeEmail } from './validators';
 
 import {
@@ -37,7 +38,7 @@ export interface ProInfo {
 
 export interface User {
   id: string;
-  role: Role;
+  role: UserRole;
   name: string;
   email: string;
   phone: string;
@@ -90,6 +91,8 @@ export function useAuth() {
 export function homePathFor(user: User | null): string {
   if (!user) return '/login';
 
+  if (user.role === 'admin') return '/admin';
+
   if (user.role === 'parent') return '/profile';
 
   if (user.status !== 'approved') return '/pending';
@@ -97,9 +100,10 @@ export function homePathFor(user: User | null): string {
   return user.role === 'doctor' ? '/doctor' : '/dashboard';
 }
 
-function mapRole(rawRole: string): Role {
+function mapRole(rawRole: string): UserRole {
   const lower = rawRole.toLowerCase();
 
+  if (lower === 'admin') return 'admin';
   if (lower === 'doctor') return 'doctor';
   if (lower === 'specialist') return 'specialist';
 
@@ -114,7 +118,7 @@ function mapProfileToUser(
 
   let status: User['status'] = 'active';
 
-  if (role !== 'parent') {
+  if (role === 'doctor' || role === 'specialist') {
     const ver = (
       profile.verificationStatus ?? 'pending'
     ).toLowerCase();
@@ -410,7 +414,7 @@ export function AuthProvider({
   // Demo approval for prototype screen compatibility
   const approveDemo = useCallback(() => {
     setUser((current) => {
-      if (!current || current.role === 'parent') {
+      if (!current || current.role === 'parent' || current.role === 'admin') {
         return current;
       }
 

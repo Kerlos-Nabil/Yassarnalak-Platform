@@ -9,6 +9,7 @@ const roleLabel = {
   parent: 'ولي أمر',
   doctor: 'دكتور',
   specialist: 'أخصائي متابعة',
+  admin: 'مدير النظام',
 } as const;
 
 export function AccountHeader() {
@@ -51,6 +52,11 @@ export function AccountHeader() {
             { to: '/community', label: 'المجتمع' },
           ]
         : [])
+    );
+  } else if (user?.role === 'admin') {
+    links.push(
+      { to: '/admin', label: 'لوحة الإدارة' },
+      { to: '/doctors', label: 'الأطباء' }
     );
   } else {
     links.push({ to: '/doctors', label: 'الأطباء' });

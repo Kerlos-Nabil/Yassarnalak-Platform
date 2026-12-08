@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Application.Features.Assignments.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
@@ -11,12 +10,20 @@ public class AssignmentService : IAssignmentService
 {
     private const int MaxChildrenPerRequest = 50;
 
-    private readonly IApplicationDbContext _db;
+    private readonly IAssignmentRepository _assignments;
+    private readonly IExerciseRepository _exercises;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly IChildAccessChecker _access;
 
-    public AssignmentService(IApplicationDbContext db, IChildAccessChecker access)
+    public AssignmentService(
+        IAssignmentRepository assignments,
+        IExerciseRepository exercises,
+        IUnitOfWork unitOfWork,
+        IChildAccessChecker access)
     {
-        _db = db;
+        _assignments = assignments;
+        _exercises = exercises;
+        _unitOfWork = unitOfWork;
         _access = access;
     }
 
@@ -27,12 +34,9 @@ public class AssignmentService : IAssignmentService
         AssignExerciseDto dto,
         CancellationToken ct = default)
     {
-        // Tracked: Assignment.Create reads it. Not-mine and missing both give 404.
-        var exercise = await _db.Exercises
-            .FirstOrDefaultAsync(e => e.Id == exerciseId && e.SpecialistId == specialistId, ct)
+        var exercise = await _exercises.GetOwnedAsync(specialistId, exerciseId, cancellationToken: ct)
             ?? throw new NotFoundException("Exercise not found.");
 
-        // Clean the input: trim, drop blanks, drop duplicates (the same child twice is one assignment).
         var childIds = dto.ChildIds
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Select(id => id.Trim())
@@ -50,8 +54,6 @@ public class AssignmentService : IAssignmentService
                 $"You can assign to at most {MaxChildrenPerRequest} children at once.");
         }
 
-        // Rule 4: EVERY child must be linked to this specialist. All or nothing:
-        // we collect all the invalid ids first, so nothing is saved if even one fails.
         var notLinked = new List<string>();
         foreach (var childId in childIds)
         {
@@ -67,27 +69,19 @@ public class AssignmentService : IAssignmentService
                 $"You are not linked to these children: {string.Join(", ", notLinked)}.");
         }
 
-        var alreadyAssigned = await _db.Assignments
-            .AsNoTracking()
-            .Where(a => a.ExerciseId == exerciseId && childIds.Contains(a.ChildId) && a.Status == AssignmentStatus.Assigned)
-            .Select(a => a.ChildId)
-            .ToListAsync(ct);
-
+        var alreadyAssigned = await _assignments.GetActiveAssignedChildIdsAsync(exerciseId, childIds, ct);
         if (alreadyAssigned.Count > 0)
         {
             throw new ConflictException(
                 $"This exercise already has an active assignment for: {string.Join(", ", alreadyAssigned)}.");
         }
 
-        // Assignment.Create enforces "published only" (409) before anything is added.
         var assignments = childIds
             .Select(childId => Assignment.Create(exercise, childId, specialistId))
             .ToList();
 
-        _db.Assignments.AddRange(assignments);
-        await _db.SaveChangesAsync(ct); // one transaction: all rows or none
-
-        // TODO(T1.6): notify each child once notifications exist.
+        _assignments.AddRange(assignments);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return assignments
             .Select(a => new AssignmentCreatedDto
@@ -110,29 +104,7 @@ public class AssignmentService : IAssignmentService
     {
         await EnsureCanReadChildAsync(userId, role, childId, ct);
 
-        var query = _db.Assignments
-            .AsNoTracking()
-            .Where(a => a.ChildId == childId);
-
-        if (status.HasValue)
-        {
-            query = query.Where(a => a.Status == status.Value);
-        }
-
-        return await query
-            .OrderByDescending(a => a.AssignedAt)
-            .ThenByDescending(a => a.Id)
-            .Select(a => new ChildAssignmentDto
-            {
-                AssignmentId = a.Id,
-                ExerciseId = a.ExerciseId,
-                Title = a.Exercise.Title,
-                Status = a.Status,
-                AssignedAt = a.AssignedAt,
-                CompletedAt = a.CompletedAt,
-                IsCorrect = null // filled once Member 4's attempts exist
-            })
-            .ToListAsync(ct);
+        return await _assignments.GetForChildAsync(childId, status, ct);
     }
 
     // Rule 5 for parents (404: do not reveal that another family's child exists),

@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.Features.Community.DTOs;
 using Yassarnalak.Application.Features.Community.Validators;
@@ -11,11 +10,13 @@ namespace Yassarnalak.Application.Features.Community;
 
 public class CommunityQuestionService : ICommunityQuestionService
 {
-    private readonly IApplicationDbContext _db;
+    private readonly ICommunityRepository _community;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public CommunityQuestionService(IApplicationDbContext db)
+    public CommunityQuestionService(ICommunityRepository community, IUnitOfWork unitOfWork)
     {
-        _db = db;
+        _community = community;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<MyQuestionDto> SubmitQuestionAsync(
@@ -36,8 +37,8 @@ public class CommunityQuestionService : ICommunityQuestionService
             CreatedAt = DateTimeOffset.UtcNow
         };
 
-        _db.Questions.Add(question);
-        await _db.SaveChangesAsync(ct);
+        _community.AddQuestion(question);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return new MyQuestionDto
         {
@@ -62,37 +63,8 @@ public class CommunityQuestionService : ICommunityQuestionService
         var parent = await RequireActiveParentAsync(userId, ct);
         var (normalizedPage, normalizedPageSize) = CommunityInputValidator.NormalizePagination(page, pageSize);
 
-        var query = _db.Questions
-            .AsNoTracking()
-            .Where(q => q.ParentId == parent.Id);
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderByDescending(q => q.CreatedAt)
-            .Skip((normalizedPage - 1) * normalizedPageSize)
-            .Take(normalizedPageSize)
-            .Select(q => new MyQuestionDto
-            {
-                Id = q.Id,
-                Category = q.Category,
-                Title = q.Title,
-                Body = q.Body,
-                Status = q.Status,
-                IsPublished = q.Status == QuestionStatus.Published,
-                CreatedAt = q.CreatedAt,
-                PublishedAt = q.PublishedAt,
-                Answer = q.Answer == null
-                    ? null
-                    : new QuestionAnswerDto
-                    {
-                        Id = q.Answer.Id,
-                        Body = q.Answer.Body,
-                        SpecialistName = q.Answer.Specialist.FullName,
-                        CreatedAt = q.Answer.CreatedAt
-                    }
-            })
-            .ToListAsync(ct);
+        var (items, totalCount) = await _community.GetMyQuestionsPageAsync(
+            parent.Id, normalizedPage, normalizedPageSize, ct);
 
         return PagedResult<MyQuestionDto>.Create(items, normalizedPage, normalizedPageSize, totalCount);
     }
@@ -108,35 +80,8 @@ public class CommunityQuestionService : ICommunityQuestionService
         var normalizedCategory = CommunityInputValidator.ValidateOptionalCategory(category);
         var (normalizedPage, normalizedPageSize) = CommunityInputValidator.NormalizePagination(page, pageSize);
 
-        var query = _db.Questions
-            .AsNoTracking()
-            .Where(q => q.Status == QuestionStatus.Pending);
-
-        if (normalizedCategory is not null)
-        {
-            query = query.Where(q => q.Category == normalizedCategory);
-        }
-
-        var totalCount = await query.CountAsync(ct);
-
-        // Intentionally never project ParentId or Parent details
-        var items = await query
-            .OrderByDescending(q => q.CreatedAt)
-            .Skip((normalizedPage - 1) * normalizedPageSize)
-            .Take(normalizedPageSize)
-            .Select(q => new SpecialistQuestionDto
-            {
-                Id = q.Id,
-                Category = q.Category,
-                Title = q.Title,
-                Body = q.Body,
-                Status = q.Status,
-                IsPublished = false,
-                CreatedAt = q.CreatedAt,
-                PublishedAt = null,
-                Answer = null
-            })
-            .ToListAsync(ct);
+        var (items, totalCount) = await _community.GetOpenQuestionsPageAsync(
+            normalizedCategory, normalizedPage, normalizedPageSize, ct);
 
         return PagedResult<SpecialistQuestionDto>.Create(items, normalizedPage, normalizedPageSize, totalCount);
     }
@@ -163,49 +108,18 @@ public class CommunityQuestionService : ICommunityQuestionService
             throw new ForbiddenException("Children and unauthorized roles cannot access questions.");
         }
 
-        var question = await _db.Questions
-            .AsNoTracking()
-            .Where(q => q.Id == questionId)
-            .Select(q => new
-            {
-                q.Id,
-                q.ParentId,
-                q.Category,
-                q.Title,
-                q.Body,
-                q.Status,
-                q.CreatedAt,
-                q.PublishedAt,
-                Answer = q.Answer == null
-                    ? null
-                    : new QuestionAnswerDto
-                    {
-                        Id = q.Answer.Id,
-                        Body = q.Answer.Body,
-                        SpecialistName = q.Answer.Specialist.FullName,
-                        CreatedAt = q.Answer.CreatedAt
-                    }
-            })
-            .FirstOrDefaultAsync(ct)
-            ?? throw new NotFoundException("Question not found.");
+        var (details, parentId) = await _community.GetQuestionDetailsAsync(questionId, ct);
+        if (details is null)
+        {
+            throw new NotFoundException("Question not found.");
+        }
 
-        if (isParent && question.ParentId != userId)
+        if (isParent && parentId != userId)
         {
             throw new ForbiddenException("You can only access your own questions.");
         }
 
-        return new QuestionDetailsDto
-        {
-            Id = question.Id,
-            Category = question.Category,
-            Title = question.Title,
-            Body = question.Body,
-            Status = question.Status,
-            IsPublished = question.Status == QuestionStatus.Published,
-            CreatedAt = question.CreatedAt,
-            PublishedAt = question.PublishedAt,
-            Answer = question.Answer
-        };
+        return details;
     }
 
     public async Task<SpecialistQuestionDto> SubmitAnswerAsync(
@@ -217,9 +131,7 @@ public class CommunityQuestionService : ICommunityQuestionService
         var specialist = await RequireVerifiedSpecialistAsync(userId, ct);
         var body = CommunityInputValidator.ValidateSubmitAnswer(dto);
 
-        var question = await _db.Questions
-            .Include(q => q.Answer)
-            .FirstOrDefaultAsync(q => q.Id == questionId, ct)
+        var question = await _community.GetQuestionByIdAsync(questionId, includeAnswer: true, asNoTracking: false, ct)
             ?? throw new NotFoundException("Question not found.");
 
         if (question.Status != QuestionStatus.Pending || question.Answer is not null)
@@ -239,8 +151,8 @@ public class CommunityQuestionService : ICommunityQuestionService
         question.Status = QuestionStatus.Answered;
         question.UpdatedAt = now;
 
-        _db.Answers.Add(answer);
-        await _db.SaveChangesAsync(ct);
+        _community.AddAnswer(answer);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return new SpecialistQuestionDto
         {
@@ -271,35 +183,8 @@ public class CommunityQuestionService : ICommunityQuestionService
         var specialist = await RequireVerifiedSpecialistAsync(userId, ct);
         var (normalizedPage, normalizedPageSize) = CommunityInputValidator.NormalizePagination(page, pageSize);
 
-        var query = _db.Questions
-            .AsNoTracking()
-            .Where(q => q.Answer != null && q.Answer.SpecialistId == specialist.Id);
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderByDescending(q => q.Answer!.CreatedAt)
-            .Skip((normalizedPage - 1) * normalizedPageSize)
-            .Take(normalizedPageSize)
-            .Select(q => new SpecialistQuestionDto
-            {
-                Id = q.Id,
-                Category = q.Category,
-                Title = q.Title,
-                Body = q.Body,
-                Status = q.Status,
-                IsPublished = q.Status == QuestionStatus.Published,
-                CreatedAt = q.CreatedAt,
-                PublishedAt = q.PublishedAt,
-                Answer = new QuestionAnswerDto
-                {
-                    Id = q.Answer!.Id,
-                    Body = q.Answer.Body,
-                    SpecialistName = specialist.FullName,
-                    CreatedAt = q.Answer.CreatedAt
-                }
-            })
-            .ToListAsync(ct);
+        var (items, totalCount) = await _community.GetMyAnsweredQuestionsPageAsync(
+            specialist.Id, specialist.FullName, normalizedPage, normalizedPageSize, ct);
 
         return PagedResult<SpecialistQuestionDto>.Create(items, normalizedPage, normalizedPageSize, totalCount);
     }
@@ -311,9 +196,7 @@ public class CommunityQuestionService : ICommunityQuestionService
     {
         var specialist = await RequireVerifiedSpecialistAsync(userId, ct);
 
-        var question = await _db.Questions
-            .Include(q => q.Answer)
-            .FirstOrDefaultAsync(q => q.Id == questionId, ct)
+        var question = await _community.GetQuestionByIdAsync(questionId, includeAnswer: true, asNoTracking: false, ct)
             ?? throw new NotFoundException("Question not found.");
 
         if (question.Status == QuestionStatus.Pending || question.Answer is null)
@@ -336,7 +219,7 @@ public class CommunityQuestionService : ICommunityQuestionService
         question.PublishedAt = now;
         question.UpdatedAt = now;
 
-        await _db.SaveChangesAsync(ct);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return new SpecialistQuestionDto
         {
@@ -365,12 +248,7 @@ public class CommunityQuestionService : ICommunityQuestionService
     {
         await RequireCommunityAccessAsync(userId, role, allowVerifiedDoctor: true, ct);
 
-        var counts = await _db.Questions
-            .AsNoTracking()
-            .Where(q => q.Status == QuestionStatus.Published && q.Answer != null)
-            .GroupBy(q => q.Category)
-            .Select(g => new { Category = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Category, x => x.Count, StringComparer.OrdinalIgnoreCase, ct);
+        var counts = await _community.GetPublishedCountsByCategoryAsync(ct);
 
         return CommunityCategories.All
             .Select(c => new CommunitySummaryDto
@@ -395,39 +273,8 @@ public class CommunityQuestionService : ICommunityQuestionService
         var normalizedCommunity = CommunityInputValidator.ValidateOptionalCategory(community, "community");
         var (normalizedPage, normalizedPageSize) = CommunityInputValidator.NormalizePagination(page, pageSize);
 
-        var query = _db.Questions
-            .AsNoTracking()
-            .Where(q => q.Status == QuestionStatus.Published && q.Answer != null);
-
-        if (normalizedCommunity is not null)
-        {
-            query = query.Where(q => q.Category == normalizedCommunity);
-        }
-
-        var totalCount = await query.CountAsync(ct);
-
-        // Public projection: strictly excludes ParentId and any Parent/Child personal information
-        var items = await query
-            .OrderByDescending(q => q.PublishedAt ?? q.CreatedAt)
-            .Skip((normalizedPage - 1) * normalizedPageSize)
-            .Take(normalizedPageSize)
-            .Select(q => new CommunityQuestionFeedItemDto
-            {
-                Id = q.Id,
-                Category = q.Category,
-                Title = q.Title,
-                Body = q.Body,
-                Answer = new PublicAnswerDto
-                {
-                    Id = q.Answer!.Id,
-                    Body = q.Answer.Body,
-                    SpecialistName = q.Answer.Specialist.FullName
-                },
-                LikeCount = q.Likes.Count,
-                LikedByMe = isParent && q.Likes.Any(l => l.ParentId == userId),
-                PublishedAt = q.PublishedAt ?? q.CreatedAt
-            })
-            .ToListAsync(ct);
+        var (items, totalCount) = await _community.GetPublicFeedPageAsync(
+            normalizedCommunity, userId, isParent, normalizedPage, normalizedPageSize, ct);
 
         return PagedResult<CommunityQuestionFeedItemDto>.Create(items, normalizedPage, normalizedPageSize, totalCount);
     }
@@ -439,9 +286,7 @@ public class CommunityQuestionService : ICommunityQuestionService
     {
         var parent = await RequireActiveParentAsync(userId, ct);
 
-        var question = await _db.Questions
-            .AsNoTracking()
-            .FirstOrDefaultAsync(q => q.Id == questionId, ct)
+        var question = await _community.GetQuestionByIdAsync(questionId, includeAnswer: false, asNoTracking: true, ct)
             ?? throw new NotFoundException("Question not found.");
 
         if (question.Status != QuestionStatus.Published)
@@ -449,38 +294,7 @@ public class CommunityQuestionService : ICommunityQuestionService
             throw new ValidationException("Only published questions can be liked.");
         }
 
-        var existingLike = await _db.QuestionLikes
-            .FirstOrDefaultAsync(l => l.QuestionId == questionId && l.ParentId == parent.Id, ct);
-
-        bool liked;
-        if (existingLike is not null)
-        {
-            _db.QuestionLikes.Remove(existingLike);
-            await _db.SaveChangesAsync(ct);
-            liked = false;
-        }
-        else
-        {
-            _db.QuestionLikes.Add(new QuestionLike
-            {
-                QuestionId = questionId,
-                ParentId = parent.Id,
-                CreatedAt = DateTimeOffset.UtcNow
-            });
-
-            try
-            {
-                await _db.SaveChangesAsync(ct);
-                liked = true;
-            }
-            catch (DbUpdateException)
-            {
-                // Unique index prevented duplicate concurrent insert; treat as already liked
-                liked = true;
-            }
-        }
-
-        var likeCount = await _db.QuestionLikes.CountAsync(l => l.QuestionId == questionId, ct);
+        var (liked, likeCount) = await _community.ToggleLikeAsync(parent.Id, questionId, ct);
 
         return new ToggleLikeResponseDto
         {
@@ -498,8 +312,7 @@ public class CommunityQuestionService : ICommunityQuestionService
             throw new UnauthorizedAccessException("User is not authenticated.");
         }
 
-        var parent = await _db.Parents
-            .FirstOrDefaultAsync(p => p.Id == userId, ct)
+        var parent = await _community.GetParentByIdReadOnlyAsync(userId, ct)
             ?? throw new ForbiddenException("Only parents can perform this action.");
 
         if (!parent.IsActive)
@@ -517,8 +330,7 @@ public class CommunityQuestionService : ICommunityQuestionService
             throw new UnauthorizedAccessException("User is not authenticated.");
         }
 
-        var specialist = await _db.Specialists
-            .FirstOrDefaultAsync(s => s.Id == userId, ct)
+        var specialist = await _community.GetSpecialistByIdReadOnlyAsync(userId, ct)
             ?? throw new ForbiddenException("Only verified specialists can perform this action.");
 
         if (!specialist.IsActive)
@@ -554,8 +366,7 @@ public class CommunityQuestionService : ICommunityQuestionService
 
         if (allowVerifiedDoctor && string.Equals(role, "Doctor", StringComparison.OrdinalIgnoreCase))
         {
-            var doctor = await _db.Doctors
-                .FirstOrDefaultAsync(d => d.Id == userId, ct)
+            var doctor = await _community.GetDoctorByIdReadOnlyAsync(userId, ct)
                 ?? throw new ForbiddenException("Access denied.");
 
             if (!doctor.IsActive || doctor.VerificationStatus != VerificationStatus.Approved)

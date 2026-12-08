@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IExerciseTemplateRepository, ExerciseTemplateRepository>();
         services.AddScoped<IExerciseRepository, ExerciseRepository>();
         services.AddScoped<IAssignmentRepository, AssignmentRepository>();
+        services.AddScoped<ILeaderboardRepository, LeaderboardRepository>();
         services.AddScoped<ICommunityRepository, CommunityRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IAdminRepository, AdminRepository>();

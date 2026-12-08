@@ -89,6 +89,9 @@ export interface ChildProfile {
   isActive: boolean;
   username: string;
   avatar?: string | null;
+  points: number;
+  currentStreak: number;
+  longestStreak: number;
 }
 
 export interface CreateChildInput {

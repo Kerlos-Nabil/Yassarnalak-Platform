@@ -16,6 +16,7 @@ import { AskQuestionPage } from './pages/AskQuestionPage';
 import { MyQuestionsPage } from './pages/MyQuestionsPage';
 import { SpecialistQuestionsPage } from './pages/SpecialistQuestionsPage';
 import { ParentProfile } from './pages/ParentProfile';
+import { Leaderboard } from './pages/Leaderboard';
 import { PendingReview } from './pages/PendingReview';
 import { AuthProvider } from './auth/AuthContext';
 import { GuestOnly, RequireAuth } from './auth/RequireAuth';
@@ -39,6 +40,7 @@ export function App() {
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
           <Route path="/signup" element={<SignUp />} />
           <Route path="/profile" element={<RequireAuth roles={['parent']}><ParentProfile /></RequireAuth>} />
+          <Route path="/leaderboard" element={<RequireAuth roles={['parent', 'doctor', 'specialist']}><Leaderboard /></RequireAuth>} />
           <Route path="/pending" element={<RequireAuth roles={['doctor', 'specialist']}><PendingReview /></RequireAuth>} />
           <Route path="/doctors" element={<Doctors />} />
           <Route path="/doctors/:id" element={<DoctorProfile />} />

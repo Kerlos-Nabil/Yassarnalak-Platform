@@ -235,9 +235,17 @@ export function ParentProfile() {
                       <p className="text-base text-ink-soft">{child.ageText}</p>
                       <p className="mt-1 text-xs text-ink-soft">اسم الدخول: {child.username}</p>
                     </div>
-                    <span className="rounded-full bg-primary-light px-4 py-1.5 text-sm font-bold text-primary">
-                      {child.learningDifficulty !== 'unknown' ? child.learningDifficulty : 'بانتظار التقييم'}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-kid-sun/80 px-3.5 py-1.5 text-sm font-extrabold text-ink">
+                        {child.points} نقطة
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF0E6] px-3.5 py-1.5 text-sm font-bold text-[#C2410C]">
+                        سلسلة {child.currentStreak} يوم
+                      </span>
+                      <span className="rounded-full bg-primary-light px-4 py-1.5 text-sm font-bold text-primary">
+                        {child.learningDifficulty !== 'unknown' ? child.learningDifficulty : 'بانتظار التقييم'}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -67,6 +67,18 @@ public class AssignmentService : IAssignmentService
                 $"You are not linked to these children: {string.Join(", ", notLinked)}.");
         }
 
+        var alreadyAssigned = await _db.Assignments
+            .AsNoTracking()
+            .Where(a => a.ExerciseId == exerciseId && childIds.Contains(a.ChildId) && a.Status == AssignmentStatus.Assigned)
+            .Select(a => a.ChildId)
+            .ToListAsync(ct);
+
+        if (alreadyAssigned.Count > 0)
+        {
+            throw new ConflictException(
+                $"This exercise already has an active assignment for: {string.Join(", ", alreadyAssigned)}.");
+        }
+
         // Assignment.Create enforces "published only" (409) before anything is added.
         var assignments = childIds
             .Select(childId => Assignment.Create(exercise, childId, specialistId))

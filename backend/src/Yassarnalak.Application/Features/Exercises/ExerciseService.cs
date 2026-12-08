@@ -160,7 +160,8 @@ public class ExerciseService : IExerciseService
 
         var template = await _db.ExerciseTemplates
             .AsNoTracking()
-            .FirstAsync(t => t.Id == exercise.TemplateId, ct);
+            .FirstOrDefaultAsync(t => t.Id == exercise.TemplateId, ct)
+            ?? throw new NotFoundException($"Template '{exercise.TemplateId}' was not found.");
 
         exercise.UpdateContent(
             dto.Title,
@@ -210,7 +211,8 @@ public class ExerciseService : IExerciseService
 
         var template = await _db.ExerciseTemplates
             .AsNoTracking()
-            .FirstAsync(t => t.Id == exercise.TemplateId, ct);
+            .FirstOrDefaultAsync(t => t.Id == exercise.TemplateId, ct)
+            ?? throw new NotFoundException($"Template '{exercise.TemplateId}' was not found.");
 
         // Step 1: strict checks (throws field-level errors, changes nothing).
         exercise.EnsureCanPublish(template);
@@ -237,6 +239,11 @@ public class ExerciseService : IExerciseService
 
         // Reject archived exercises BEFORE writing anything to storage.
         exercise.EnsureEditable();
+
+        if (upload?.Content is null)
+        {
+            throw new DomainValidationException("Audio file content is required.");
+        }
 
         // The request size is capped by the controller (6 MB), so buffering is safe.
         // Validating the real bytes is more reliable than trusting a declared length.
@@ -341,7 +348,6 @@ public class ExerciseService : IExerciseService
         }
     }
 
-    // STAGE A: only "none" works. Stage B (README T5.2 merged) adds generate and upload here.
     private static Task ResolveAudioAsync(
         AudioSource source,
         Exercise exercise,
@@ -352,8 +358,19 @@ public class ExerciseService : IExerciseService
             return Task.CompletedTask;
         }
 
+        if (source == AudioSource.Upload)
+        {
+            if (string.IsNullOrWhiteSpace(exercise.AudioFileId))
+            {
+                throw new DomainValidationException(
+                    "Upload an audio file before publishing with audioSource 'upload'.");
+            }
+
+            return Task.CompletedTask;
+        }
+
         throw new DomainValidationException(
             $"audioSource '{source.ToString().ToLowerInvariant()}' is not available yet. " +
-            "Publish with 'none' until file storage and text-to-speech are merged.");
+            "Publish with 'none' or 'upload' until text-to-speech is configured.");
     }
 }

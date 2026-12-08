@@ -193,21 +193,9 @@ public class DoctorDirectoryService : IDoctorDirectoryService
         doctor.WorkDaysJson = JsonSerializer.Serialize(workDays);
         doctor.SlotsJson = JsonSerializer.Serialize(slots);
         doctor.Price = price;
-
-        if (clinicName is not null)
-        {
-            doctor.ClinicName = clinicName;
-        }
-
-        if (clinicAddress is not null)
-        {
-            doctor.ClinicAddress = clinicAddress;
-        }
-
-        if (bio is not null)
-        {
-            doctor.Bio = bio;
-        }
+        doctor.ClinicName = clinicName;
+        doctor.ClinicAddress = clinicAddress;
+        doctor.Bio = bio;
 
         await _db.SaveChangesAsync(ct);
         return await MapDetailAsync(doctor, ct);

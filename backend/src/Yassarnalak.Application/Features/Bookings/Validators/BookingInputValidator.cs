@@ -28,9 +28,13 @@ public static class BookingInputValidator
         }
 
         var today = DoctorScheduleHelper.EgyptToday();
-        if (dto.Date < today)
+        if (dto.Date <= today)
         {
-            errors["date"] = ["Booking date cannot be in the past."];
+            errors["date"] = ["Booking date must be at least tomorrow."];
+        }
+        else if (dto.Date > today.AddDays(30))
+        {
+            errors["date"] = ["Booking date cannot be more than 30 days in advance."];
         }
 
         var slot = (dto.Slot ?? string.Empty).Trim();

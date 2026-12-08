@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Enums;
 
 namespace Yassarnalak.Application.Services;
 
@@ -10,15 +11,18 @@ public class AuthService : IAuthService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IPasswordResetNotifier _passwordResetNotifier;
     private readonly IConfiguration _configuration;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
         IJwtTokenGenerator jwtTokenGenerator,
+        IPasswordResetNotifier passwordResetNotifier,
         IConfiguration configuration)
     {
         _userManager = userManager;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _passwordResetNotifier = passwordResetNotifier;
         _configuration = configuration;
     }
 
@@ -30,6 +34,11 @@ public class AuthService : IAuthService
         if (user == null || !await _userManager.CheckPasswordAsync(user, dto.Password))
         {
             throw new UnauthorizedAccessException("Invalid email/username or password.");
+        }
+
+        if (!user.IsActive || user.Status != UserStatus.Active)
+        {
+            throw new UnauthorizedAccessException("This account is inactive or disabled.");
         }
 
         var roles = await _userManager.GetRolesAsync(user);
@@ -98,16 +107,16 @@ public class AuthService : IAuthService
         }
     }
 
-    public async Task<string> ForgotPasswordAsync(ForgotPasswordDto dto)
+    public async Task ForgotPasswordAsync(ForgotPasswordDto dto)
     {
         var user = await _userManager.FindByEmailAsync(dto.Email);
-        if (user == null)
+        if (user == null || !user.IsActive || user.Status != UserStatus.Active || string.IsNullOrWhiteSpace(user.Email))
         {
-            throw new KeyNotFoundException("User with this email does not exist.");
+            return;
         }
 
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-        return token;
+        await _passwordResetNotifier.SendResetTokenAsync(user.Email, token);
     }
 
     public async Task ResetPasswordAsync(ResetPasswordDto dto)

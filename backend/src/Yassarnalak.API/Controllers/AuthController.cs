@@ -142,12 +142,8 @@ public class AuthController : ControllerBase
     {
         try
         {
-            var resetToken = await _authService.ForgotPasswordAsync(dto);
-            return Ok(new { message = "Password reset token generated successfully.", resetToken });
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
+            await _authService.ForgotPasswordAsync(dto);
+            return Ok(new { message = "If an account with that email exists, a password reset link has been sent." });
         }
         catch (Exception ex)
         {

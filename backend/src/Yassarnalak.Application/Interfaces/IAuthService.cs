@@ -10,7 +10,7 @@ public interface IAuthService
 
     Task ChangePasswordAsync(string userId, ChangePasswordDto dto);
 
-    Task<string> ForgotPasswordAsync(ForgotPasswordDto dto);
+    Task ForgotPasswordAsync(ForgotPasswordDto dto);
 
     Task ResetPasswordAsync(ResetPasswordDto dto);
 

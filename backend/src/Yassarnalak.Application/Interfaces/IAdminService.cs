@@ -65,5 +65,13 @@ namespace Yassarnalak.Application.Interfaces
     DateTimeOffset? to = null,
     CancellationToken cancellationToken = default);
 
+
+        Task UpdateUserRoleAsync(
+    string adminId,
+    string targetUserId,
+    string newRole,
+    CancellationToken cancellationToken = default);
+
+
     }
 }

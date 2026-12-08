@@ -1,35 +1,70 @@
+ 
+
+  
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function useSpeech() {
   const [isPlaying, setIsPlaying] = useState(false);
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
+
+  const stop = useCallback(() => {
+    if (typeof window === 'undefined') return;
+
+    window.clearTimeout(timer.current);
+    window.speechSynthesis?.cancel();
+    setIsPlaying(false);
+  }, []);
 
   const speak = useCallback((text: string) => {
-    window.clearTimeout(timer.current);
-    setIsPlaying(true);
-    const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+    if (typeof window === 'undefined') return;
 
-    if (synth && typeof SpeechSynthesisUtterance !== 'undefined' && text.trim()) {
-      synth.cancel();
+    window.clearTimeout(timer.current);
+    window.speechSynthesis?.cancel();
+
+    if (!text.trim()) {
+      setIsPlaying(false);
+      return;
+    }
+
+    const synth = window.speechSynthesis;
+
+    if (
+      synth &&
+      typeof SpeechSynthesisUtterance !== 'undefined'
+    ) {
+      setIsPlaying(true);
+
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'ar-SA';
       utterance.rate = 0.8;
-      utterance.onend = () => setIsPlaying(false);
-      utterance.onerror = () => setIsPlaying(false);
+
+      utterance.onend = () => {
+        window.clearTimeout(timer.current);
+        setIsPlaying(false);
+      };
+
+      utterance.onerror = () => {
+        window.clearTimeout(timer.current);
+        setIsPlaying(false);
+      };
+
       synth.speak(utterance);
-      timer.current = window.setTimeout(() => setIsPlaying(false), 4000);
+
+      timer.current = window.setTimeout(() => {
+        synth.cancel();
+        setIsPlaying(false);
+      }, 10000);
     } else {
-      timer.current = window.setTimeout(() => setIsPlaying(false), 1200);
+      setIsPlaying(false);
     }
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    return () => {
       window.clearTimeout(timer.current);
-      if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
-    },
-    []
-  );
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
 
-  return { speak, isPlaying };
+  return { speak, stop, isPlaying };
 }

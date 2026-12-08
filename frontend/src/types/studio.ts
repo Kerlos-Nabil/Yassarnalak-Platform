@@ -1,11 +1,12 @@
  
 import type { LucideIcon } from 'lucide-react';
 
-export type TemplateId =
-  | 'spelling'
-  | 'listen-choose'
-  | 'letter-sound'
-  | 'complete-word';
+// export type TemplateId =
+//   | 'spelling'
+//   | 'listen-choose'
+//   | 'letter-sound'
+//   | 'complete-word';
+export type TemplateId = string;
 
 export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 

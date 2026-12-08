@@ -1,4 +1,7 @@
  
+ 
+ 
+ 
 import React from 'react';
 import { CircleAlertIcon, FileAudioIcon } from 'lucide-react';
 
@@ -6,17 +9,22 @@ import { TemplatePicker } from './TemplatePicker';
 import { OptionsEditor } from './OptionsEditor';
 import { DifficultySelector } from './DifficultySelector';
 
+import type { ExerciseTemplateDto } from '../../api/exerciseTemplates';
+
 import type {
   DifficultyLevel,
   DraftErrors,
   ExerciseDraft,
-  TemplateId,
 } from '../../types/studio';
 
 interface StudioFormProps {
   draft: ExerciseDraft;
+  templates: ExerciseTemplateDto[];
+  template: ExerciseTemplateDto | null;
+  templatesLoading: boolean;
+  templateLoading: boolean;
   errors: DraftErrors;
-  onSelectTemplate: (id: TemplateId) => void;
+  onSelectTemplate: (id: string) => void;
   onUpdate: (patch: Partial<ExerciseDraft>) => void;
   onUpdateOption: (id: string, text: string) => void;
   onAddOption: () => void;
@@ -47,6 +55,10 @@ function formatFileSize(bytes: number): string {
 
 export function StudioForm({
   draft,
+  templates,
+  template,
+  templatesLoading,
+  templateLoading,
   errors,
   onSelectTemplate,
   onUpdate,
@@ -54,6 +66,18 @@ export function StudioForm({
   onAddOption,
   onRemoveOption,
 }: StudioFormProps) {
+  const questionField = template?.fields.find(
+    (field) => field.key === 'question'
+  );
+
+  const audioTextField = template?.fields.find(
+    (field) => field.key === 'audioText'
+  );
+
+  const optionsField = template?.fields.find(
+    (field) => field.key === 'options'
+  );
+
   return (
     <form
       onSubmit={(event) => event.preventDefault()}
@@ -66,13 +90,28 @@ export function StudioForm({
         </h2>
 
         <p className="mb-4 text-sm text-ink-soft">
-          اختيار قالب يملأ السؤال والخيارات بمثال يمكنك تعديله.
+          اختاري القالب المناسب للتمرين.
         </p>
 
-        <TemplatePicker
-          value={draft.templateId}
-          onChange={onSelectTemplate}
-        />
+        {templatesLoading ? (
+          <p className="text-sm text-ink-soft">جاري تحميل القوالب...</p>
+        ) : templates.length > 0 ? (
+          <TemplatePicker
+            templates={templates}
+            value={draft.templateId}
+            onChange={onSelectTemplate}
+          />
+        ) : (
+          <p className="text-sm text-ink-soft">
+            لا توجد قوالب متاحة حاليًا.
+          </p>
+        )}
+
+        {templateLoading && (
+          <p className="mt-3 text-sm text-ink-soft">
+            جاري تحميل تفاصيل القالب...
+          </p>
+        )}
       </div>
 
       <div className="p-6">
@@ -99,7 +138,7 @@ export function StudioForm({
       <div className="grid gap-5 p-6 md:grid-cols-2">
         <div>
           <label htmlFor="question" className="text-base font-bold text-ink">
-            نص السؤال
+            {questionField?.label ?? 'نص السؤال'}
           </label>
 
           <input
@@ -107,21 +146,25 @@ export function StudioForm({
             type="text"
             maxLength={500}
             value={draft.question}
-            onChange={(event) =>
-              onUpdate({ question: event.target.value })
-            }
+            onChange={(event) => onUpdate({ question: event.target.value })}
             aria-invalid={Boolean(errors.question)}
             className={`${inputClass} mt-2 ${
               errors.question ? 'border-error' : 'border-line'
             }`}
           />
 
+          {questionField?.helpText && (
+            <p className="mt-1.5 text-xs text-ink-soft">
+              {questionField.helpText}
+            </p>
+          )}
+
           <FieldError message={errors.question} />
         </div>
 
         <div>
           <label htmlFor="audio-text" className="text-base font-bold text-ink">
-            الكلمة المسموعة
+            {audioTextField?.label ?? 'الكلمة المسموعة'}
           </label>
 
           <input
@@ -129,14 +172,18 @@ export function StudioForm({
             type="text"
             maxLength={200}
             value={draft.audioText}
-            onChange={(event) =>
-              onUpdate({ audioText: event.target.value })
-            }
+            onChange={(event) => onUpdate({ audioText: event.target.value })}
             aria-invalid={Boolean(errors.audioText)}
             className={`${inputClass} mt-2 ${
               errors.audioText ? 'border-error' : 'border-line'
             }`}
           />
+
+          {audioTextField?.helpText && (
+            <p className="mt-1.5 text-xs text-ink-soft">
+              {audioTextField.helpText}
+            </p>
+          )}
 
           <FieldError message={errors.audioText} />
         </div>
@@ -147,6 +194,9 @@ export function StudioForm({
           options={draft.options}
           correctId={draft.correctId}
           error={errors.options}
+          label={optionsField?.label ?? 'خيارات الإجابة'}
+          minOptions={optionsField?.min ?? 2}
+          maxOptions={optionsField?.max ?? 4}
           onChangeText={onUpdateOption}
           onMarkCorrect={(id) => onUpdate({ correctId: id })}
           onAdd={onAddOption}

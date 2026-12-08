@@ -1,4 +1,5 @@
  
+ 
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeftIcon } from 'lucide-react';
@@ -49,10 +50,20 @@ export function ExerciseStudio() {
             اختر قالبًا، عدّل المحتوى، وشاهد كيف سيراه الطفل قبل النشر.
           </p>
 
+          {studio.errorMessage && studio.templates.length === 0 && (
+            <p className="mt-4 rounded-xl border border-error/30 bg-error/5 p-4 text-sm text-error">
+              {studio.errorMessage}
+            </p>
+          )}
+
           <div className="mt-8 grid items-start gap-8 xl:grid-cols-[400px_minmax(0,1fr)]">
             <div className="xl:order-2">
               <StudioForm
                 draft={studio.draft}
+                templates={studio.templates}
+                template={studio.template}
+                templatesLoading={studio.templatesLoading}
+                templateLoading={studio.templateLoading}
                 errors={studio.errors}
                 onSelectTemplate={studio.selectTemplate}
                 onUpdate={studio.update}
@@ -65,7 +76,7 @@ export function ExerciseStudio() {
             <div className="xl:sticky xl:top-8 xl:order-1">
               <ExercisePreview
                 draft={studio.draft}
-                templateName={studio.template.name}
+                templateName={studio.template?.name ?? ''}
               />
             </div>
           </div>

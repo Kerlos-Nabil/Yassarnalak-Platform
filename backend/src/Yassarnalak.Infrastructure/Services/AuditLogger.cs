@@ -34,5 +34,6 @@ public class AuditLogger : IAuditLogger
         };
 
         await _context.AuditLogEntries.AddAsync(entry, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
     }
 }

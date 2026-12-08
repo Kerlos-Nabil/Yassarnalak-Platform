@@ -11,9 +11,9 @@ export function AccountHeader() {
   const navigate = useNavigate();
 
   const links: {to: string;label: string;}[] = [];
-  if (user?.role === 'parent') links.push({ to: '/profile', label: 'بروفايلي' }, { to: '/doctors', label: 'الأطباء' }, { to: '/community', label: 'المجتمع' });
-  else if (user?.role === 'doctor') links.push({ to: homePathFor(user), label: user.status === 'approved' ? 'حالاتي' : 'حالة الطلب' }, { to: '/doctors', label: 'الأطباء' }, ...(user.status === 'approved' ? [{ to: '/community', label: 'المجتمع' }] : []));
-  else if (user?.role === 'specialist') links.push({ to: homePathFor(user), label: user.status === 'approved' ? 'لوحة المتابعة' : 'حالة الطلب' }, { to: '/doctors', label: 'الأطباء' }, ...(user.status === 'approved' ? [{ to: '/community', label: 'المجتمع' }] : []));
+  if (user?.role === 'parent') links.push({ to: '/profile', label: 'بروفايلي' }, { to: '/leaderboard', label: 'المتصدرون' }, { to: '/doctors', label: 'الأطباء' }, { to: '/community', label: 'المجتمع' }, { to: '/community/my-questions', label: 'أسئلتي' });
+  else if (user?.role === 'doctor') links.push({ to: homePathFor(user), label: user.status === 'approved' ? 'حالاتي' : 'حالة الطلب' }, { to: '/leaderboard', label: 'المتصدرون' }, { to: '/doctors', label: 'الأطباء' }, ...(user.status === 'approved' ? [{ to: '/community', label: 'المجتمع' }] : []));
+  else if (user?.role === 'specialist') links.push({ to: homePathFor(user), label: user.status === 'approved' ? 'لوحة المتابعة' : 'حالة الطلب' }, { to: '/leaderboard', label: 'المتصدرون' }, { to: '/doctors', label: 'الأطباء' }, ...(user.status === 'approved' ? [{ to: '/specialist/questions', label: 'الأسئلة' }, { to: '/community', label: 'المجتمع' }] : []));
   else links.push({ to: '/doctors', label: 'الأطباء' });
 
   const linkClass = ({ isActive }: {isActive: boolean;}) =>

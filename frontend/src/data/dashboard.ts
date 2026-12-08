@@ -7,6 +7,7 @@ import {
   HouseIcon,
   LibraryIcon,
   PencilRulerIcon,
+  TrophyIcon,
   UsersIcon } from
 'lucide-react';
 import type { CaseStatus, ChildCase, DifficultyKey, SidebarItem, StatCard } from '../types/dashboard';
@@ -24,7 +25,8 @@ export const sidebarItems: SidebarItem[] = [
 { label: 'استوديو التمارين', icon: PencilRulerIcon, to: '/studio' },
 { label: 'مكتبة التمارين', icon: LibraryIcon, href: '#' },
 { label: 'التقييمات', icon: ClipboardCheckIcon, href: '#' },
-{ label: 'الأسئلة', icon: CircleHelpIcon, href: '#', badge: 3 }];
+{ label: 'الأسئلة', icon: CircleHelpIcon, to: '/specialist/questions' },
+{ label: 'لوحة المتصدرين', icon: TrophyIcon, to: '/leaderboard' }];
 
 
 export const statCards: StatCard[] = [

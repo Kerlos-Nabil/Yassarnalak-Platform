@@ -1,6 +1,222 @@
-@Yassarnalak.API_HostAddress = http://localhost:5176
+@host = http://localhost:5176
+@token = PASTE_SPECIALIST_TOKEN_HERE
 
-GET {{Yassarnalak.API_HostAddress}}/weatherforecast/
-Accept: application/json
+### #38 Create minimal draft
+POST {{host}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
 
-###
+{
+  "templateId": "listen-choose",
+  "title": "Nature words"
+}
+
+### #38 Create full draft
+POST {{host}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "كلمات الطبيعة",
+  "learningDifficulty": "dyslexia",
+  "skillArea": "reading",
+  "level": "easy",
+  "questions": [
+    {
+      "question": "اختر الكلمة الصحيحة",
+      "options": [
+        { "id": "o1", "text": "شَمْس" },
+        { "id": "o2", "text": "سَمْش" }
+      ],
+      "correctOptionId": "o1"
+    }
+  ],
+  "audioText": "شَمْس",
+  "privateNote": "Focus on the initial sound"
+}
+
+### #38 Unknown template must be 400
+POST {{host}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "does-not-exist",
+  "title": "Bad template reference"
+}
+
+### #39 List all my exercises (archived hidden)
+GET {{host}}/api/exercises
+Authorization: Bearer {{token}}
+
+### #39 Filter by status and level
+GET {{host}}/api/exercises?status=draft&level=easy
+Authorization: Bearer {{token}}
+
+### #39 Filter by skill area and search
+GET {{host}}/api/exercises?skillArea=reading&search=Nature
+Authorization: Bearer {{token}}
+
+### #39 Paging (second page, one item per page)
+GET {{host}}/api/exercises?page=2&pageSize=1
+Authorization: Bearer {{token}}
+
+### #39 Page size is clamped to 50
+GET {{host}}/api/exercises?pageSize=100
+Authorization: Bearer {{token}}
+
+### #39 Archived items only
+GET {{host}}/api/exercises?status=archived
+Authorization: Bearer {{token}}
+
+### #39 Invalid status must be 400
+GET {{host}}/api/exercises?status=draftt
+Authorization: Bearer {{token}}
+
+### #40 Get one exercise by id (owner)
+GET {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+
+### #40 Unknown id must be 404
+GET {{host}}/api/exercises/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### #40 Malformed id must be 404 (route constraint)
+GET {{host}}/api/exercises/not-a-guid
+Authorization: Bearer {{token}}
+
+### #41 Update an exercise (owner). Replace the id.
+PUT {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "كلمات الطبيعة (معدّل)",
+  "learningDifficulty": "dyslexia",
+  "skillArea": "reading",
+  "level": "easy",
+  "questions": [
+    {
+      "question": "اختر الكلمة الصحيحة",
+      "options": [
+        { "id": "o1", "text": "شَمْس" },
+        { "id": "o2", "text": "سَمْش" }
+      ],
+      "correctOptionId": "o1"
+    }
+  ],
+  "audioText": "شَمْس",
+  "privateNote": "Focus on initial sound"
+}
+
+### #41 Changing the template must be 400
+PUT {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "spelling",
+  "title": "Template change"
+}
+
+### #41 Whitespace title must be 400
+PUT {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "   "
+}
+
+### #41 More than five questions must be 400
+PUT {{host}}/api/exercises/PASTE_EXERCISE_ID_HERE
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "Too many",
+  "questions": [
+    { "question": "Q1", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q2", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q3", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q4", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q5", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" },
+    { "question": "Q6", "options": [ { "id": "o1", "text": "A" }, { "id": "o2", "text": "B" } ], "correctOptionId": "o1" }
+  ]
+}
+
+### #41 Unknown id must be 404
+PUT {{host}}/api/exercises/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "Unknown"
+}
+
+### #41 Malformed id must be 404 (route constraint)
+PUT {{host}}/api/exercises/not-a-guid
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateId": "listen-choose",
+  "title": "Malformed"
+}
+
+### #73 List my notifications (default page 1, page size 12)
+GET {{host}}/api/notifications
+Authorization: Bearer {{token}}
+
+### #73 Unread only, second page, five per page
+GET {{host}}/api/notifications?unreadOnly=true&page=2&pageSize=5
+Authorization: Bearer {{token}}
+
+### #73 Page size is clamped to 50
+GET {{host}}/api/notifications?pageSize=100
+Authorization: Bearer {{token}}
+
+### #73 Page zero is clamped to 1
+GET {{host}}/api/notifications?page=0
+Authorization: Bearer {{token}}
+
+### #73 No token must be 401
+GET {{host}}/api/notifications
+
+### #74 Unread count for the logged-in user
+GET {{host}}/api/notifications/unread-count
+Authorization: Bearer {{token}}
+
+### #74 No token must be 401
+GET {{host}}/api/notifications/unread-count
+
+### #75 Mark one notification as read (replace the id)
+POST {{host}}/api/notifications/PASTE_NOTIFICATION_ID_HERE/read
+Authorization: Bearer {{token}}
+
+### #75 Unknown id must be 404
+POST {{host}}/api/notifications/00000000-0000-0000-0000-000000000000/read
+Authorization: Bearer {{token}}
+
+### #75 Malformed id must be 404 (route constraint)
+POST {{host}}/api/notifications/not-a-guid/read
+Authorization: Bearer {{token}}
+
+### #75 No token must be 401
+POST {{host}}/api/notifications/00000000-0000-0000-0000-000000000000/read
+
+### #76 Mark all my notifications as read
+POST {{host}}/api/notifications/read-all
+Authorization: Bearer {{token}}
+
+### #76 Second call is idempotent and returns updated: 0
+POST {{host}}/api/notifications/read-all
+Authorization: Bearer {{token}}
+
+### #76 No token must be 401
+POST {{host}}/api/notifications/read-all

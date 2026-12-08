@@ -1,0 +1,18 @@
+using Yassarnalak.Domain.Enums;
+
+namespace Yassarnalak.Application.Features.Exercises.DTOs;
+
+public class ExerciseListQuery
+{
+    public ExerciseStatus? Status { get; set; }
+
+    public string? SkillArea { get; set; }
+
+    public SkillLevel? Level { get; set; }
+
+    public string? Search { get; set; }
+
+    public int Page { get; set; } = 1;
+
+    public int PageSize { get; set; } = 12;
+}

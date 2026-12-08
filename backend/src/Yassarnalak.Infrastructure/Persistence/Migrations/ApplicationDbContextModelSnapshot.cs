@@ -1010,53 +1010,37 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AssignedBy")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
-                    Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> buildAction = b =>
-                        {
-                            b.HasOne("Yassarnalak.Domain.Entities.Child", "Child")
-                                .WithMany("Bookings");
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Assignment", b =>
-                                {
-                                    b.HasOne("Yassarnalak.Domain.Entities.Specialist", null)
-                                        .WithMany()
-                                        .HasForeignKey("AssignedBy")
-                                        .OnDelete(DeleteBehavior.NoAction)
-                                        .IsRequired();
 
-                                    b.HasOne("Yassarnalak.Domain.Entities.Child", null)
-                                .WithMany()
-                                .HasForeignKey("ChildId")
-                                .OnDelete(DeleteBehavior.NoAction)
-                                .IsRequired();
-
-                                    b.HasOne("Yassarnalak.Domain.Entities.Exercise", "Exercise")
-                                .WithMany()
-                                .HasForeignKey("ExerciseId")
-                                .OnDelete(DeleteBehavior.NoAction)
-                                .IsRequired();
-
-                                    b.Navigation("Exercise");
-                                });
-
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Booking", b =>
-                        {
-                            b.HasOne("Yassarnalak.Domain.Entities.Child", "Child")
-                                .WithMany("Bookings")
-                                .HasForeignKey("ChildId")
-                                .OnDelete(DeleteBehavior.NoAction)
-                                .IsRequired();
-
-                            b.HasOne("Yassarnalak.Domain.Entities.Doctor", "Doctor")
-                                .WithMany("Bookings")
-                                .HasForeignKey("DoctorId")
-                                .OnDelete(DeleteBehavior.NoAction)
-                                .IsRequired();
-
-                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
-                        .WithMany("Bookings")
-                        .HasForeignKey("ParentId")
+                    b.HasOne("Yassarnalak.Domain.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("ChildId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
-                            b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Exercise", "Exercise")
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
+                });
+
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Booking", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Child", "Child")
+                        .WithMany("Bookings")
+                        .HasForeignKey("ChildId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Doctor", "Doctor")
+                        .WithMany("Bookings")
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
                         .WithMany("Bookings")
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -1068,15 +1052,6 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Parent");
                 });
-                            b.Navigation("Parent");
-                            b.HasOne("Yassarnalak.Domain.Entities.Exercise", "Exercise")
-                        .WithMany()
-                        .HasForeignKey("ExerciseId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                            b.Navigation("Exercise");
-                        });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>
                 {
@@ -1085,194 +1060,122 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SpecialistId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Exercise", b =>
-                                {
-                                    b.HasOne("Yassarnalak.Domain.Entities.Specialist", "Specialist")
-                                        .WithMany()
-                                        .HasForeignKey("SpecialistId")
-                                        .OnDelete(DeleteBehavior.NoAction)
-                                        .IsRequired();
 
                     b.HasOne("Yassarnalak.Domain.Entities.ExerciseTemplate", "Template")
                         .WithMany()
                         .HasForeignKey("TemplateId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
-                                    b.HasOne("Yassarnalak.Domain.Entities.ExerciseTemplate", "Template")
-                                        .WithMany()
-                                        .HasForeignKey("TemplateId")
-                                        .OnDelete(DeleteBehavior.NoAction)
-                                        .IsRequired();
 
                     b.OwnsMany("Yassarnalak.Domain.Entities.ExerciseQuestion", "Questions", b1 =>
                         {
                             b1.Property<Guid>("ExerciseId");
-                                    b.OwnsMany("Yassarnalak.Domain.Entities.ExerciseQuestion", "Questions", b1 =>
-                                        {
-                                            b1.Property<Guid>("ExerciseId");
 
                             b1.Property<int>("__synthesizedOrdinal")
                                 .ValueGeneratedOnAddOrUpdate();
-                                            b1.Property<int>("__synthesizedOrdinal")
-                                                .ValueGeneratedOnAddOrUpdate();
 
                             b1.Property<string>("CorrectOptionId");
-                                            b1.Property<string>("CorrectOptionId");
 
                             b1.Property<string>("Question")
                                 .IsRequired();
-                                            b1.Property<string>("Question")
-                                                .IsRequired();
 
                             b1.HasKey("ExerciseId", "__synthesizedOrdinal");
-                                            b1.HasKey("ExerciseId", "__synthesizedOrdinal");
 
                             b1.ToTable("exercise");
-                                            b1.ToTable("exercise");
 
                             b1
                                 .ToJson("questions")
                                 .HasColumnType("nvarchar(max)");
-                                            b1
-                                                .ToJson("questions")
-                                                .HasColumnType("nvarchar(max)");
 
                             b1.WithOwner()
                                 .HasForeignKey("ExerciseId");
-                                            b1.WithOwner()
-                                                .HasForeignKey("ExerciseId");
 
                             b1.OwnsMany("Yassarnalak.Domain.Entities.ExerciseOption", "Options", b2 =>
                                 {
                                     b2.Property<Guid>("ExerciseQuestionExerciseId");
-                                            b1.OwnsMany("Yassarnalak.Domain.Entities.ExerciseOption", "Options", b2 =>
-                                                {
-                                                    b2.Property<Guid>("ExerciseQuestionExerciseId");
 
                                     b2.Property<int>("ExerciseQuestion__synthesizedOrdinal");
-                                                    b2.Property<int>("ExerciseQuestion__synthesizedOrdinal");
 
                                     b2.Property<int>("__synthesizedOrdinal")
                                         .ValueGeneratedOnAddOrUpdate();
-                                                    b2.Property<int>("__synthesizedOrdinal")
-                                                        .ValueGeneratedOnAddOrUpdate();
 
                                     b2.Property<string>("Id");
-                                                    b2.Property<string>("Id");
 
                                     b2.Property<string>("Text")
                                         .IsRequired();
-                                                    b2.Property<string>("Text")
-                                                        .IsRequired();
 
                                     b2.HasKey("ExerciseQuestionExerciseId", "ExerciseQuestion__synthesizedOrdinal", "__synthesizedOrdinal");
-                                                    b2.HasKey("ExerciseQuestionExerciseId", "ExerciseQuestion__synthesizedOrdinal", "__synthesizedOrdinal");
 
                                     b2.ToTable("exercise");
-                                                    b2.ToTable("exercise");
 
                                     b2.WithOwner()
                                         .HasForeignKey("ExerciseQuestionExerciseId", "ExerciseQuestion__synthesizedOrdinal");
                                 });
-                                                    b2.WithOwner()
-                                                        .HasForeignKey("ExerciseQuestionExerciseId", "ExerciseQuestion__synthesizedOrdinal");
-                                                });
 
                             b1.Navigation("Options");
                         });
-                                            b1.Navigation("Options");
-                                        });
 
                     b.Navigation("Questions");
-                                    b.Navigation("Questions");
 
                     b.Navigation("Specialist");
-                                    b.Navigation("Specialist");
 
                     b.Navigation("Template");
                 });
-                                    b.Navigation("Template");
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.ExerciseTemplate", b =>
                 {
                     b.OwnsMany("Yassarnalak.Domain.Entities.TemplateField", "Fields", b1 =>
                         {
                             b1.Property<string>("ExerciseTemplateId");
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.ExerciseTemplate", b =>
-                                {
-                                    b.OwnsMany("Yassarnalak.Domain.Entities.TemplateField", "Fields", b1 =>
-                                        {
-                                            b1.Property<string>("ExerciseTemplateId");
 
                             b1.Property<int>("__synthesizedOrdinal")
                                 .ValueGeneratedOnAddOrUpdate();
-                                            b1.Property<int>("__synthesizedOrdinal")
-                                                .ValueGeneratedOnAddOrUpdate();
 
                             b1.Property<string>("HelpText");
-                                            b1.Property<string>("HelpText");
 
                             b1.Property<string>("Label")
                                 .IsRequired();
-                                            b1.Property<string>("Label")
-                                                .IsRequired();
 
                             b1.Property<int?>("Max");
-                                            b1.Property<int?>("Max");
 
                             b1.Property<int?>("Min");
-                                            b1.Property<int?>("Min");
 
                             b1.Property<bool>("Required");
-                                            b1.Property<bool>("Required");
 
                             b1.Property<string>("key")
                                 .IsRequired();
-                                            b1.Property<string>("key")
-                                                .IsRequired();
 
                             b1.HasKey("ExerciseTemplateId", "__synthesizedOrdinal");
-                                            b1.HasKey("ExerciseTemplateId", "__synthesizedOrdinal");
 
                             b1.ToTable("exercise_template");
-                                            b1.ToTable("exercise_template");
 
                             b1
                                 .ToJson("fields")
                                 .HasColumnType("nvarchar(max)");
-                                            b1
-                                                .ToJson("fields")
-                                                .HasColumnType("nvarchar(max)");
 
                             b1.WithOwner()
                                 .HasForeignKey("ExerciseTemplateId");
                         });
-                                            b1.WithOwner()
-                                                .HasForeignKey("ExerciseTemplateId");
-                                        });
 
                     b.Navigation("Fields");
                 });
-                                    b.Navigation("Fields");
-                                });
 
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Notification", b =>
-                        {
-                            b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
-                                .WithMany()
-                                .HasForeignKey("UserId")
-                                .OnDelete(DeleteBehavior.NoAction)
-                                .IsRequired();
-                        });
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
 
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
-                        {
-                            b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
-                                .WithMany("Questions")
-                                .HasForeignKey("ParentId")
-                                .OnDelete(DeleteBehavior.NoAction)
-                                .IsRequired();
+            modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
+                {
+                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
+                        .WithMany("Questions")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
 
                     b.Navigation("Parent");
                 });
@@ -1284,32 +1187,17 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.QuestionLike", b =>
-                                {
-                                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
-                                        .WithMany("QuestionLikes")
-                                        .HasForeignKey("ParentId")
-                                        .OnDelete(DeleteBehavior.NoAction)
-                                        .IsRequired();
 
                     b.HasOne("Yassarnalak.Domain.Entities.Question", "Question")
                         .WithMany("Likes")
                         .HasForeignKey("QuestionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                                    b.HasOne("Yassarnalak.Domain.Entities.Question", "Question")
-                                        .WithMany("Likes")
-                                        .HasForeignKey("QuestionId")
-                                        .OnDelete(DeleteBehavior.Cascade)
-                                        .IsRequired();
 
                     b.Navigation("Parent");
-                                    b.Navigation("Parent");
 
                     b.Navigation("Question");
                 });
-                                    b.Navigation("Question");
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
                 {
@@ -1317,54 +1205,30 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .WithMany("Children")
                         .HasForeignKey("DoctorId")
                         .OnDelete(DeleteBehavior.NoAction);
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
-                                {
-                                    b.HasOne("Yassarnalak.Domain.Entities.Doctor", "Doctor")
-                                        .WithMany("Children")
-                                        .HasForeignKey("DoctorId")
-                                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
                         .WithOne()
                         .HasForeignKey("Yassarnalak.Domain.Entities.Child", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                                    b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
-                                        .WithOne()
-                                        .HasForeignKey("Yassarnalak.Domain.Entities.Child", "Id")
-                                        .OnDelete(DeleteBehavior.Cascade)
-                                        .IsRequired();
 
                     b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
                         .WithMany("Children")
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
-                                    b.HasOne("Yassarnalak.Domain.Entities.Parent", "Parent")
-                                        .WithMany("Children")
-                                        .HasForeignKey("ParentId")
-                                        .OnDelete(DeleteBehavior.NoAction)
-                                        .IsRequired();
 
                     b.HasOne("Yassarnalak.Domain.Entities.Specialist", "Specialist")
                         .WithMany("Children")
                         .HasForeignKey("SpecialistId")
                         .OnDelete(DeleteBehavior.NoAction);
-                                    b.HasOne("Yassarnalak.Domain.Entities.Specialist", "Specialist")
-                                        .WithMany("Children")
-                                        .HasForeignKey("SpecialistId")
-                                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Doctor");
-                                    b.Navigation("Doctor");
 
                     b.Navigation("Parent");
-                                    b.Navigation("Parent");
 
                     b.Navigation("Specialist");
                 });
-                                    b.Navigation("Specialist");
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
                 {
@@ -1374,14 +1238,6 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
-                                {
-                                    b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
-                                        .WithOne()
-                                        .HasForeignKey("Yassarnalak.Domain.Entities.Doctor", "Id")
-                                        .OnDelete(DeleteBehavior.Cascade)
-                                        .IsRequired();
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
                 {
@@ -1391,14 +1247,6 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
-                                {
-                                    b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
-                                        .WithOne()
-                                        .HasForeignKey("Yassarnalak.Domain.Entities.Parent", "Id")
-                                        .OnDelete(DeleteBehavior.Cascade)
-                                        .IsRequired();
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
                 {
@@ -1408,81 +1256,44 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
-                                {
-                                    b.HasOne("Yassarnalak.Domain.Entities.ApplicationUser", null)
-                                        .WithOne()
-                                        .HasForeignKey("Yassarnalak.Domain.Entities.Specialist", "Id")
-                                        .OnDelete(DeleteBehavior.Cascade)
-                                        .IsRequired();
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
                 {
                     b.Navigation("Answer");
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Question", b =>
-                                {
-                                    b.Navigation("Answer");
 
                     b.Navigation("Likes");
                 });
-                                    b.Navigation("Likes");
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
                 {
                     b.Navigation("Bookings");
                 });
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Child", b =>
-                                {
-                                    b.Navigation("Bookings");
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
                 {
                     b.Navigation("Bookings");
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>
-                                {
-                                    b.Navigation("Bookings");
 
                     b.Navigation("Children");
                 });
-                                    b.Navigation("Children");
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
                 {
                     b.Navigation("Bookings");
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Parent", b =>
-                                {
-                                    b.Navigation("Bookings");
 
                     b.Navigation("Children");
-                                    b.Navigation("Children");
 
                     b.Navigation("QuestionLikes");
-                                    b.Navigation("QuestionLikes");
 
                     b.Navigation("Questions");
                 });
-                                    b.Navigation("Questions");
-                                });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
                 {
                     b.Navigation("Answers");
-                            modelBuilder.Entity("Yassarnalak.Domain.Entities.Specialist", b =>
-                                {
-                                    b.Navigation("Answers");
 
                     b.Navigation("Children");
                 });
-                                    b.Navigation("Children");
-                                });
 #pragma warning restore 612, 618
-                        };
-                    modelBuilder.Entity("Yassarnalak.Domain.Entities.Booking", buildAction);
-                });
         }
     }
 }

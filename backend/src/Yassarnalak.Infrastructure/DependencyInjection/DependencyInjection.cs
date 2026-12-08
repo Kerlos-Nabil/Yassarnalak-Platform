@@ -49,32 +49,44 @@ public static class DependencyInjection
 
         services.AddScoped<IAuditLogger, AuditLogger>();
         var jwtSecret = configuration["Jwt:SecretKey"];
-        if (!string.IsNullOrWhiteSpace(jwtSecret))
+        if (string.IsNullOrWhiteSpace(jwtSecret) || Encoding.UTF8.GetByteCount(jwtSecret) < 32)
         {
-            services.AddAuthentication(options =>
-            {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            })
-            .AddJwtBearer(options =>
-            {
-                options.RequireHttpsMetadata = false;
-                options.SaveToken = true;
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
-                    ValidateIssuer = !string.IsNullOrWhiteSpace(configuration["Jwt:Issuer"]),
-                    ValidIssuer = configuration["Jwt:Issuer"],
-                    ValidateAudience = !string.IsNullOrWhiteSpace(configuration["Jwt:Audience"]),
-                    ValidAudience = configuration["Jwt:Audience"],
-                    ValidateLifetime = true,
-                    ClockSkew = TimeSpan.Zero
-                };
-            });
-
-            services.AddAuthorization();
+            throw new InvalidOperationException(
+                "Jwt:SecretKey must be configured and at least 32 bytes long.");
         }
+
+        var isDevelopment = string.Equals(
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
+            "Development",
+            StringComparison.OrdinalIgnoreCase);
+
+        var requireHttpsMetadata = bool.TryParse(configuration["Jwt:RequireHttpsMetadata"], out var configuredHttps)
+            ? configuredHttps
+            : !isDevelopment;
+
+        services.AddAuthentication(options =>
+        {
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        })
+        .AddJwtBearer(options =>
+        {
+            options.RequireHttpsMetadata = requireHttpsMetadata;
+            options.SaveToken = true;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+                ValidateIssuer = !string.IsNullOrWhiteSpace(configuration["Jwt:Issuer"]),
+                ValidIssuer = configuration["Jwt:Issuer"],
+                ValidateAudience = !string.IsNullOrWhiteSpace(configuration["Jwt:Audience"]),
+                ValidAudience = configuration["Jwt:Audience"],
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero
+            };
+        });
+
+        services.AddAuthorization();
 
         return services;
     }

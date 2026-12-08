@@ -54,14 +54,8 @@ public class AssignmentService : IAssignmentService
                 $"You can assign to at most {MaxChildrenPerRequest} children at once.");
         }
 
-        var notLinked = new List<string>();
-        foreach (var childId in childIds)
-        {
-            if (!await _access.IsLinkedAsync(specialistId, childId, ct))
-            {
-                notLinked.Add(childId);
-            }
-        }
+        var linkedChildIds = await _access.GetLinkedChildIdsAsync(specialistId, childIds, ct);
+        var notLinked = childIds.Where(id => !linkedChildIds.Contains(id)).ToList();
 
         if (notLinked.Count > 0)
         {

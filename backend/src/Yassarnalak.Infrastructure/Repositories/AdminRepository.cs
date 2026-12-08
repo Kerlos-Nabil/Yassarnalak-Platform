@@ -33,49 +33,56 @@ public class AdminRepository : IAdminRepository
             specialistsQuery = specialistsQuery.Where(s => s.VerificationStatus == status.Value);
         }
 
-        var doctorItems = await doctorsQuery
-            .Select(d => new ProfessionalSummaryDto
+        var combinedQuery = doctorsQuery
+            .Select(d => new
             {
-                Id = d.Id,
-                FullName = d.FullName,
+                d.Id,
+                d.FullName,
                 Email = d.Email ?? string.Empty,
                 RoleOrType = "doctor",
                 Specialty = d.Specialty,
                 LicenseNo = d.LicenseNo ?? string.Empty,
                 Workplace = d.Workplace ?? string.Empty,
-                Documents = new List<ProfessionalDocumentDto>(),
-                Status = d.VerificationStatus.ToString().ToLowerInvariant(),
-                CreatedAt = d.CreatedAt,
-                SubmittedAt = d.CreatedAt
+                d.VerificationStatus,
+                d.CreatedAt
             })
-            .ToListAsync(cancellationToken);
-
-        var specialistItems = await specialistsQuery
-            .Select(s => new ProfessionalSummaryDto
+            .Concat(specialistsQuery.Select(s => new
             {
-                Id = s.Id,
-                FullName = s.FullName,
+                s.Id,
+                s.FullName,
                 Email = s.Email ?? string.Empty,
                 RoleOrType = "specialist",
                 Specialty = s.Specialization,
                 LicenseNo = s.LicenseNo ?? string.Empty,
                 Workplace = s.Workplace ?? string.Empty,
-                Documents = new List<ProfessionalDocumentDto>(),
-                Status = s.VerificationStatus.ToString().ToLowerInvariant(),
-                CreatedAt = s.CreatedAt,
-                SubmittedAt = s.CreatedAt
-            })
-            .ToListAsync(cancellationToken);
+                s.VerificationStatus,
+                s.CreatedAt
+            }));
 
-        var combined = doctorItems
-            .Concat(specialistItems)
-            .OrderByDescending(x => x.SubmittedAt)
-            .ToList();
+        var totalCount = await combinedQuery.CountAsync(cancellationToken);
 
-        var totalCount = combined.Count;
-        var items = combined
+        var rows = await combinedQuery
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenBy(x => x.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = rows
+            .Select(x => new ProfessionalSummaryDto
+            {
+                Id = x.Id,
+                FullName = x.FullName,
+                Email = x.Email,
+                RoleOrType = x.RoleOrType,
+                Specialty = x.Specialty,
+                LicenseNo = x.LicenseNo,
+                Workplace = x.Workplace,
+                Documents = new List<ProfessionalDocumentDto>(),
+                Status = x.VerificationStatus.ToString().ToLowerInvariant(),
+                CreatedAt = x.CreatedAt,
+                SubmittedAt = x.CreatedAt
+            })
             .ToList();
 
         return PagedResult<ProfessionalSummaryDto>.Create(items, page, pageSize, totalCount);
@@ -269,13 +276,28 @@ public class AdminRepository : IAdminRepository
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
 
+        var assignmentsTotal = await _context.Assignments
+            .AsNoTracking()
+            .CountAsync(cancellationToken);
+
+        var assignmentsCompleted = await _context.Assignments
+            .AsNoTracking()
+            .CountAsync(a => a.Status == AssignmentStatus.Completed, cancellationToken);
+
+        var completionRate = assignmentsTotal == 0
+            ? 0
+            : Math.Round(assignmentsCompleted * 100.0 / assignmentsTotal, 2);
+
         return new AdminAnalyticsOverviewDto
         {
             UsersByRole = usersByRole,
             VerifiedProfessionals = approvedDoctors + approvedSpecialists,
             PendingProfessionals = pendingDoctors + pendingSpecialists,
             TotalChildren = totalChildren,
-            ExercisesByStatus = exercisesByStatus
+            ExercisesByStatus = exercisesByStatus,
+            AssignmentsTotal = assignmentsTotal,
+            AssignmentsCompleted = assignmentsCompleted,
+            CompletionRate = completionRate
         };
     }
 

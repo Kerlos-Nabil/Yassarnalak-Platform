@@ -427,8 +427,8 @@ CancellationToken cancellationToken = default)
             AdminId = log.AdminId,
             AdminName = adminNamesMap.GetValueOrDefault(log.AdminId, "Admin"),
             Action = log.Action,
-            TargetType = log.TargetType,
-            TargetId = log.TargetId,
+            TargetType = log.TargetType ?? string.Empty,
+            TargetId = log.TargetId ?? string.Empty,
             Details = log.Details,
             CreatedAt = log.CreatedAt
         }).ToList();

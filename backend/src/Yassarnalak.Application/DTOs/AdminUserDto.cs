@@ -11,7 +11,7 @@ namespace Yassarnalak.Application.DTOs
         public string? Email { get; set; }
         public string Role { get; set; } = string.Empty;
         public string Status { get; set; }= string.Empty;
-        public string IsActive { get; set; }
+        public string IsActive { get; set; } = string.Empty;
         public DateTimeOffset CreatedAt { get; set; }
 
 

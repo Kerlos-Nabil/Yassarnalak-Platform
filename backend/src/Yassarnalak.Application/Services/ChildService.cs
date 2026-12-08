@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Enums;
 using Yassarnalak.Domain.Exceptions;
 
 namespace Yassarnalak.Application.Services;
@@ -73,19 +74,8 @@ public class ChildService : IChildService
         // Identity's password rules (min 6 chars) are meant for parents.
         child.PasswordHash = _passwordHasher.HashPassword(child, dto.Pin);
 
-        var result = await _userManager.CreateAsync(child);
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException(
-                string.Join(", ", result.Errors.Select(e => e.Description)));
-        }
-
-        if (!await _roleManager.RoleExistsAsync("Child"))
-        {
-            await _roleManager.CreateAsync(new IdentityRole("Child"));
-        }
-
-        await _userManager.AddToRoleAsync(child, "Child");
+        await IdentityRegistrationHelper.CreateUserWithRoleAsync(
+            _context, _userManager, _roleManager, child, password: null, "Child");
 
         return ToDto(child);
     }
@@ -144,6 +134,7 @@ public class ChildService : IChildService
         var child = await GetOwnedChildAsync(id, parentId);
 
         child.IsActive = false;
+        child.Status = UserStatus.Inactive;
 
         await _context.SaveChangesAsync();
     }

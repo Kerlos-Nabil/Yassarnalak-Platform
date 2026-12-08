@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Yassarnalak.API.Controllers;
 
@@ -21,106 +22,47 @@ public class ChildrenController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> AddChild([FromBody] CreateChildDto dto)
     {
-        try
-        {
-            var child = await _childService.CreateChildAsync(dto);
-            return Created($"/api/children/{child.Id}", child);
-        }
-        catch (Exception ex) when (IsHandled(ex))
-        {
-            return HandleError(ex);
-        }
+        var child = await _childService.CreateChildAsync(dto);
+        return Created($"/api/children/{child.Id}", ApiResponse<ChildDto>.Ok(child));
     }
 
     // #9 List my children
     [HttpGet]
     public async Task<IActionResult> GetMyChildren()
     {
-        try
-        {
-            var children = await _childService.GetMyChildrenAsync();
-            return Ok(children);
-        }
-        catch (Exception ex) when (IsHandled(ex))
-        {
-            return HandleError(ex);
-        }
+        var children = await _childService.GetMyChildrenAsync();
+        return Ok(ApiResponse<List<ChildDto>>.Ok(children));
     }
 
     // #10 Child details
     [HttpGet("{id}")]
     public async Task<IActionResult> GetChild(string id)
     {
-        try
-        {
-            var child = await _childService.GetChildAsync(id);
-            return Ok(child);
-        }
-        catch (Exception ex) when (IsHandled(ex))
-        {
-            return HandleError(ex);
-        }
+        var child = await _childService.GetChildAsync(id);
+        return Ok(ApiResponse<ChildDto>.Ok(child));
     }
 
     // #11 Update child
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateChild(string id, [FromBody] UpdateChildDto dto)
     {
-        try
-        {
-            var child = await _childService.UpdateChildAsync(id, dto);
-            return Ok(child);
-        }
-        catch (Exception ex) when (IsHandled(ex))
-        {
-            return HandleError(ex);
-        }
+        var child = await _childService.UpdateChildAsync(id, dto);
+        return Ok(ApiResponse<ChildDto>.Ok(child));
     }
 
     // #12 Deactivate child (soft delete)
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeactivateChild(string id)
     {
-        try
-        {
-            await _childService.DeactivateChildAsync(id);
-            return Ok(new { success = true });
-        }
-        catch (Exception ex) when (IsHandled(ex))
-        {
-            return HandleError(ex);
-        }
+        await _childService.DeactivateChildAsync(id);
+        return Ok(ApiResponse<object?>.Ok(null, "Child deactivated successfully."));
     }
 
     // #13 Reset child PIN
     [HttpPost("{id}/reset-pin")]
     public async Task<IActionResult> ResetPin(string id, [FromBody] ResetPinDto dto)
     {
-        try
-        {
-            await _childService.ResetPinAsync(id, dto);
-            return Ok(new { success = true });
-        }
-        catch (Exception ex) when (IsHandled(ex))
-        {
-            return HandleError(ex);
-        }
+        await _childService.ResetPinAsync(id, dto);
+        return Ok(ApiResponse<object?>.Ok(null, "Child PIN reset successfully."));
     }
-
-    // ----- Error mapping -----
-
-    private static bool IsHandled(Exception ex) =>
-        ex is ArgumentException
-            or KeyNotFoundException
-            or InvalidOperationException
-            or UnauthorizedAccessException;
-
-    private IActionResult HandleError(Exception ex) => ex switch
-    {
-        ArgumentException => BadRequest(new { message = ex.Message }),
-        KeyNotFoundException => NotFound(new { message = ex.Message }),
-        InvalidOperationException => Conflict(new { message = ex.Message }),
-        UnauthorizedAccessException => Unauthorized(new { message = ex.Message }),
-        _ => StatusCode(500, new { message = "Unexpected error." })
-    };
 }

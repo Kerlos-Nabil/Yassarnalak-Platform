@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 
@@ -30,162 +31,73 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
-        try
-        {
-            var response = await _authService.LoginAsync(dto);
-            return Ok(response);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Unauthorized(new { message = ex.Message });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var response = await _authService.LoginAsync(dto);
+        return Ok(ApiResponse<AuthResponseDto>.Ok(response));
     }
 
     [HttpPost("register/parent")]
     public async Task<IActionResult> RegisterParent([FromBody] CreateParentDto dto)
     {
-        try
-        {
-            await _parentService.RegisterParentAsync(dto);
-            return Ok(new { message = "Parent registered successfully." });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        await _parentService.RegisterParentAsync(dto);
+        return Ok(ApiResponse<object?>.Ok(null, "Parent registered successfully."));
     }
 
     [HttpPost("register/doctor")]
     public async Task<IActionResult> RegisterDoctor([FromBody] CreateDoctorDto dto)
     {
-        try
-        {
-            await _doctorService.CreateDoctorAsync(dto);
-            return Ok(new { message = "Doctor registered successfully." });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        await _doctorService.CreateDoctorAsync(dto);
+        return Ok(ApiResponse<object?>.Ok(null, "Doctor registered successfully."));
     }
 
     [HttpPost("register/specialist")]
     public async Task<IActionResult> RegisterSpecialist([FromBody] CreateSpecialistDto dto)
     {
-        try
-        {
-            await _specialistService.RegisterSpecialistAsync(dto);
-            return Ok(new { message = "Specialist registered successfully." });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        await _specialistService.RegisterSpecialistAsync(dto);
+        return Ok(ApiResponse<object?>.Ok(null, "Specialist registered successfully."));
     }
 
     [Authorize]
     [HttpGet("me")]
     public async Task<IActionResult> GetCurrentUser()
     {
-        try
-        {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Unauthorized(new { message = "Invalid user identifier in token." });
-            }
-
-            var profile = await _authService.GetCurrentUserAsync(userId);
-            return Ok(profile);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var userId = RequireUserId();
+        var profile = await _authService.GetCurrentUserAsync(userId);
+        return Ok(ApiResponse<UserProfileDto>.Ok(profile));
     }
 
     [Authorize]
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
     {
-        try
-        {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Unauthorized(new { message = "Invalid user identifier in token." });
-            }
-
-            await _authService.ChangePasswordAsync(userId, dto);
-            return Ok(new { message = "Password changed successfully." });
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var userId = RequireUserId();
+        await _authService.ChangePasswordAsync(userId, dto);
+        return Ok(ApiResponse<object?>.Ok(null, "Password changed successfully."));
     }
 
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
     {
-        try
-        {
-            await _authService.ForgotPasswordAsync(dto);
-            return Ok(new { message = "If an account with that email exists, a password reset link has been sent." });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        await _authService.ForgotPasswordAsync(dto);
+        return Ok(ApiResponse<object?>.Ok(null, "If an account with that email exists, a password reset link has been sent."));
     }
 
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
     {
-        try
-        {
-            await _authService.ResetPasswordAsync(dto);
-            return Ok(new { message = "Password has been reset successfully." });
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        await _authService.ResetPasswordAsync(dto);
+        return Ok(ApiResponse<object?>.Ok(null, "Password has been reset successfully."));
     }
 
     [Authorize]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
-        try
-        {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (!string.IsNullOrEmpty(userId))
-            {
-                await _authService.LogoutAsync(userId);
-            }
-
-            return Ok(new { message = "Logged out successfully." });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var userId = RequireUserId();
+        await _authService.LogoutAsync(userId);
+        return Ok(ApiResponse<object?>.Ok(null, "Logged out successfully."));
     }
+
+    private string RequireUserId() =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new UnauthorizedAccessException("Invalid user identifier in token.");
 }

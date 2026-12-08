@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Exceptions;
 
 namespace Yassarnalak.Application.Services;
 
@@ -54,7 +55,7 @@ public class ChildService : IChildService
         // 3) Username must be unique
         var username = dto.Username.Trim();
         if (await _userManager.FindByNameAsync(username) is not null)
-            throw new InvalidOperationException("Username is already taken.");
+            throw new ConflictException("Username is already taken.");
 
         // 4) Create the child account
         var child = new Child

@@ -8,6 +8,7 @@ using System.Text;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
 using Yassarnalak.Domain.Interfaces;
+using Yassarnalak.Infrastructure.Persistence;
 using Yassarnalak.Infrastructure.Persistence.Context;
 using Yassarnalak.Infrastructure.Repositories;
 using Yassarnalak.Infrastructure.Services;
@@ -28,6 +29,8 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IIdentityService, IdentityService>();
         services.AddDataProtection();
         services.AddIdentityCore<ApplicationUser>(options =>
         {
@@ -42,6 +45,14 @@ public static class DependencyInjection
         .AddDefaultTokenProviders();
 
         services.AddScoped<IDoctorRepository, DoctorRepository>();
+        services.AddScoped<IChildRepository, ChildRepository>();
+        services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IExerciseTemplateRepository, ExerciseTemplateRepository>();
+        services.AddScoped<IExerciseRepository, ExerciseRepository>();
+        services.AddScoped<IAssignmentRepository, AssignmentRepository>();
+        services.AddScoped<ICommunityRepository, CommunityRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IPasswordResetNotifier, PasswordResetNotifier>();
         services.AddScoped<IChildAccessChecker, ChildAccessChecker>();

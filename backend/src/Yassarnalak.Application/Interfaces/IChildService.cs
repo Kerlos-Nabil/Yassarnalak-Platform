@@ -1,4 +1,4 @@
-﻿using Yassarnalak.Application.DTOs;
+using Yassarnalak.Application.DTOs;
 
 namespace Yassarnalak.Application.Interfaces;
 

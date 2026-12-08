@@ -1,13 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Application.Interfaces;
+using Yassarnalak.Infrastructure.Persistence.Context;
 
 namespace Yassarnalak.Infrastructure.Services;
 
 public class ChildAccessChecker : IChildAccessChecker
 {
-    private readonly IApplicationDbContext _db;
+    private readonly ApplicationDbContext _db;
 
-    public ChildAccessChecker(IApplicationDbContext db)
+    public ChildAccessChecker(ApplicationDbContext db)
     {
         _db = db;
     }

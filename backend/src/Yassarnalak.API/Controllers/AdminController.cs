@@ -50,7 +50,12 @@ public class AdminController : ControllerBase
     {
         try
         {
-            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "test-admin";
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(adminId))
+            {
+                return Unauthorized(ApiResponse<object?>.FailureResponse("Admin identifier not found in token."));
+            }
+
             await _adminService.ApproveProfessionalAsync(adminId, id, cancellationToken);
             return Ok(ApiResponse<object?>.SuccessResponse(null, "Professional approved successfully."));
         }
@@ -72,7 +77,12 @@ public class AdminController : ControllerBase
     {
         try
         {
-            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "test-admin";
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(adminId))
+            {
+                return Unauthorized(ApiResponse<object?>.FailureResponse("Admin identifier not found in token."));
+            }
+
             await _adminService.RejectProfessionalAsync(adminId, id, dto.Reason, cancellationToken);
             return Ok(ApiResponse<object?>.SuccessResponse(null, "Professional rejected successfully."));
         }
@@ -98,8 +108,11 @@ public class AdminController : ControllerBase
     {
         try
         {
-            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                          ?? throw new UnauthorizedAccessException("Admin identifier not found in token.");
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(adminId))
+            {
+                return Unauthorized(ApiResponse<object?>.FailureResponse("Admin identifier not found in token."));
+            }
 
             await _adminService.DisableUserAsync(adminId, id, dto.Reason, cancellationToken);
             return Ok(ApiResponse<object?>.SuccessResponse(null, "User disabled successfully."));
@@ -129,8 +142,11 @@ public class AdminController : ControllerBase
     {
         try
         {
-            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                          ?? throw new UnauthorizedAccessException("Admin identifier not found in token.");
+            var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(adminId))
+            {
+                return Unauthorized(ApiResponse<object?>.FailureResponse("Admin identifier not found in token."));
+            }
 
             await _adminService.EnableUserAsync(adminId, id, cancellationToken);
             return Ok(ApiResponse<object?>.SuccessResponse(null, "User enabled successfully."));
@@ -190,6 +206,7 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> GetUsers(
         [FromQuery] string? role = null,
         [FromQuery] bool? isActive = null,
+        [FromQuery] string? status = null,
         [FromQuery] string? search = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12,
@@ -197,7 +214,7 @@ public class AdminController : ControllerBase
     {
         try
         {
-            var result = await _adminService.GetUsersAsync(role, isActive.ToString().ToLower(), search, page, pageSize, cancellationToken);
+            var result = await _adminService.GetUsersAsync(role, isActive, status, search, page, pageSize, cancellationToken);
             return Ok(ApiResponse<PagedResult<AdminUserDto>>.SuccessResponse(result));
         }
         catch (ArgumentException ex)
@@ -222,7 +239,7 @@ public class AdminController : ControllerBase
     {
         try
         {
-            var result = await _adminService.GetAuditLogsAsync(action, adminId, from, to, page, pageSize, cancellationToken);
+            var result = await _adminService.GetAuditLogsAsync(adminId, action, from, to, page, pageSize, cancellationToken);
             return Ok(ApiResponse<PagedResult<AuditLogDto>>.SuccessResponse(result));
         }
         catch (ArgumentException ex)
@@ -247,8 +264,23 @@ public class AdminController : ControllerBase
             return Unauthorized();
         }
 
-        await _adminService.UpdateUserRoleAsync(adminId, userId, role, cancellationToken);
-        return NoContent();
+        try
+        {
+            await _adminService.UpdateUserRoleAsync(adminId, userId, role, cancellationToken);
+            return NoContent();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object?>.FailureResponse(ex.Message));
+        }
     }
 
 }

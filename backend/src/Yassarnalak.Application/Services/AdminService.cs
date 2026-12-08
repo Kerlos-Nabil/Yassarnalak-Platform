@@ -6,7 +6,6 @@ using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
 using Yassarnalak.Domain.Enums;
 using Yassarnalak.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 namespace Yassarnalak.Application.Services;
 
 public class AdminService : IAdminService
@@ -218,6 +217,7 @@ CancellationToken cancellationToken = default)
 
     public async Task<PagedResult<AdminUserDto>> GetUsersAsync(
        string? role,
+       bool? isActive,
        string? status,
        string? search,
        int page = 1,
@@ -229,10 +229,19 @@ CancellationToken cancellationToken = default)
 
         var query = _context.Users.AsNoTracking().AsQueryable();
 
+        if (isActive.HasValue)
+        {
+            query = query.Where(u => u.IsActive == isActive.Value);
+        }
+
         if (!string.IsNullOrWhiteSpace(status))
         {
-            var normalizedStatus = status.Trim().ToLowerInvariant();
-            query = query.Where(u => u.Status.ToString().ToLower() == normalizedStatus);
+            if (!Enum.TryParse<UserStatus>(status.Trim(), ignoreCase: true, out var parsedStatus))
+            {
+                throw new ArgumentException($"Invalid user status '{status}'.", nameof(status));
+            }
+
+            query = query.Where(u => u.Status == parsedStatus);
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -323,6 +332,7 @@ CancellationToken cancellationToken = default)
             ?? throw new KeyNotFoundException($"User with id '{targetUserId}' was not found.");
 
         user.IsActive = false;
+        user.Status = UserStatus.Inactive;
         await _context.SaveChangesAsync(cancellationToken);
 
         await _auditLogger.LogAsync(
@@ -344,6 +354,7 @@ CancellationToken cancellationToken = default)
             ?? throw new KeyNotFoundException($"User with id '{targetUserId}' was not found.");
 
         user.IsActive = true;
+        user.Status = UserStatus.Active;
         await _context.SaveChangesAsync(cancellationToken);
 
         await _auditLogger.LogAsync(
@@ -582,27 +593,35 @@ CancellationToken cancellationToken = default)
             .Select(r => r.Name!)
             .ToListAsync(cancellationToken);
 
-        if (existingUserRoles.Count > 0)
+        var resolvedNewRoleName = roleEntity.Name ?? normalizedRole;
+        if (string.Equals(resolvedNewRoleName, "child", StringComparison.OrdinalIgnoreCase))
         {
-            _context.UserRoles.RemoveRange(existingUserRoles);
+            throw new InvalidOperationException("Users cannot be converted to the Child role.");
         }
 
-        _context.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string>
-        {
-            UserId = user.Id,
-            RoleId = roleEntity.Id
-        });
-
-        var resolvedNewRoleName = roleEntity.Name ?? normalizedRole;
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
         foreach (var oldRoleName in oldRoleNames)
         {
             await HandleOldRoleCleanupAsync(user.Id, oldRoleName, resolvedNewRoleName, cancellationToken);
         }
 
-        await EnsureNewRoleProfileAsync(user.Id, resolvedNewRoleName, cancellationToken);
+        if (existingUserRoles.Count > 0)
+        {
+            _context.UserRoles.RemoveRange(existingUserRoles);
+        }
+
+        _context.UserRoles.Add(new IdentityUserRole<string>
+        {
+            UserId = user.Id,
+            RoleId = roleEntity.Id
+        });
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        await EnsureNewRoleProfileAsync(user.Id, resolvedNewRoleName, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
 
         await _auditLogger.LogAsync(
             adminId: adminId,
@@ -678,19 +697,33 @@ CancellationToken cancellationToken = default)
         switch (oldRoleName.ToLowerInvariant())
         {
             case "parent":
-                var hasChildren = await _context.Children
-                    .AnyAsync(c => c.ParentId == userId, cancellationToken);
+                var hasParentDependencies =
+                    await _context.Children.AnyAsync(c => c.ParentId == userId, cancellationToken) ||
+                    await _context.Bookings.AnyAsync(b => b.ParentId == userId, cancellationToken) ||
+                    await _context.Questions.AnyAsync(q => q.ParentId == userId, cancellationToken) ||
+                    await _context.QuestionLikes.AnyAsync(l => l.ParentId == userId, cancellationToken);
 
-                if (!hasChildren)
+                if (hasParentDependencies)
                 {
-                    await _context.Database.ExecuteSqlRawAsync(
-                        "DELETE FROM dbo.parent WHERE Id = {0}",
-                        new object[] { userId },
-                        cancellationToken);
+                    throw new InvalidOperationException("Cannot change role: parent has existing children, bookings, or community activity.");
                 }
+
+                await _context.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM dbo.parent WHERE Id = {0}",
+                    new object[] { userId },
+                    cancellationToken);
                 break;
 
             case "doctor":
+                var hasDoctorDependencies =
+                    await _context.Children.AnyAsync(c => c.DoctorId == userId, cancellationToken) ||
+                    await _context.Bookings.AnyAsync(b => b.DoctorId == userId, cancellationToken);
+
+                if (hasDoctorDependencies)
+                {
+                    throw new InvalidOperationException("Cannot change role: doctor has linked children or bookings.");
+                }
+
                 await _context.Database.ExecuteSqlRawAsync(
                     "DELETE FROM dbo.doctor WHERE Id = {0}",
                     new object[] { userId },
@@ -698,6 +731,17 @@ CancellationToken cancellationToken = default)
                 break;
 
             case "specialist":
+                var hasSpecialistDependencies =
+                    await _context.Children.AnyAsync(c => c.SpecialistId == userId, cancellationToken) ||
+                    await _context.Exercises.AnyAsync(e => e.SpecialistId == userId, cancellationToken) ||
+                    await _context.Assignments.AnyAsync(a => a.AssignedBy == userId, cancellationToken) ||
+                    await _context.Answers.AnyAsync(a => a.SpecialistId == userId, cancellationToken);
+
+                if (hasSpecialistDependencies)
+                {
+                    throw new InvalidOperationException("Cannot change role: specialist has linked children, exercises, assignments, or answers.");
+                }
+
                 await _context.Database.ExecuteSqlRawAsync(
                     "DELETE FROM dbo.specialist WHERE Id = {0}",
                     new object[] { userId },

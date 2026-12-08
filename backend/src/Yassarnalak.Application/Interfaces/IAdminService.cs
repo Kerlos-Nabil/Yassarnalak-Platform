@@ -24,12 +24,13 @@ namespace Yassarnalak.Application.Interfaces
             CancellationToken cancellationToken = default);
 
         Task<PagedResult<AdminUserDto>> GetUsersAsync(
-    string? role,
-    string? status,
-    string? search,
-    int page = 1,
-    int pageSize = 12,
-    CancellationToken cancellationToken = default);
+            string? role,
+            bool? isActive,
+            string? status,
+            string? search,
+            int page = 1,
+            int pageSize = 12,
+            CancellationToken cancellationToken = default);
 
 
 

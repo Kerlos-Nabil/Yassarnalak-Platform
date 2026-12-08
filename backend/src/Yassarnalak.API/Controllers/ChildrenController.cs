@@ -20,49 +20,49 @@ public class ChildrenController : ControllerBase
 
     // #8 Add child
     [HttpPost]
-    public async Task<IActionResult> AddChild([FromBody] CreateChildDto dto)
+    public async Task<IActionResult> AddChild([FromBody] CreateChildDto dto, CancellationToken cancellationToken = default)
     {
-        var child = await _childService.CreateChildAsync(dto);
+        var child = await _childService.CreateChildAsync(dto, cancellationToken);
         return Created($"/api/children/{child.Id}", ApiResponse<ChildDto>.Ok(child));
     }
 
     // #9 List my children
     [HttpGet]
-    public async Task<IActionResult> GetMyChildren()
+    public async Task<IActionResult> GetMyChildren(CancellationToken cancellationToken = default)
     {
-        var children = await _childService.GetMyChildrenAsync();
+        var children = await _childService.GetMyChildrenAsync(cancellationToken);
         return Ok(ApiResponse<List<ChildDto>>.Ok(children));
     }
 
     // #10 Child details
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetChild(string id)
+    public async Task<IActionResult> GetChild(string id, CancellationToken cancellationToken = default)
     {
-        var child = await _childService.GetChildAsync(id);
+        var child = await _childService.GetChildAsync(id, cancellationToken);
         return Ok(ApiResponse<ChildDto>.Ok(child));
     }
 
     // #11 Update child
     [HttpPut("{id}")]
-    public async Task<IActionResult> UpdateChild(string id, [FromBody] UpdateChildDto dto)
+    public async Task<IActionResult> UpdateChild(string id, [FromBody] UpdateChildDto dto, CancellationToken cancellationToken = default)
     {
-        var child = await _childService.UpdateChildAsync(id, dto);
+        var child = await _childService.UpdateChildAsync(id, dto, cancellationToken);
         return Ok(ApiResponse<ChildDto>.Ok(child));
     }
 
     // #12 Deactivate child (soft delete)
     [HttpDelete("{id}")]
-    public async Task<IActionResult> DeactivateChild(string id)
+    public async Task<IActionResult> DeactivateChild(string id, CancellationToken cancellationToken = default)
     {
-        await _childService.DeactivateChildAsync(id);
+        await _childService.DeactivateChildAsync(id, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Child deactivated successfully."));
     }
 
     // #13 Reset child PIN
     [HttpPost("{id}/reset-pin")]
-    public async Task<IActionResult> ResetPin(string id, [FromBody] ResetPinDto dto)
+    public async Task<IActionResult> ResetPin(string id, [FromBody] ResetPinDto dto, CancellationToken cancellationToken = default)
     {
-        await _childService.ResetPinAsync(id, dto);
+        await _childService.ResetPinAsync(id, dto, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Child PIN reset successfully."));
     }
 }

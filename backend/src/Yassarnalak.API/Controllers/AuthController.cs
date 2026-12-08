@@ -29,71 +29,71 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
-    public async Task<IActionResult> Login([FromBody] LoginDto dto)
+    public async Task<IActionResult> Login([FromBody] LoginDto dto, CancellationToken cancellationToken = default)
     {
-        var response = await _authService.LoginAsync(dto);
+        var response = await _authService.LoginAsync(dto, cancellationToken);
         return Ok(ApiResponse<AuthResponseDto>.Ok(response));
     }
 
     [HttpPost("register/parent")]
-    public async Task<IActionResult> RegisterParent([FromBody] CreateParentDto dto)
+    public async Task<IActionResult> RegisterParent([FromBody] CreateParentDto dto, CancellationToken cancellationToken = default)
     {
-        await _parentService.RegisterParentAsync(dto);
+        await _parentService.RegisterParentAsync(dto, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Parent registered successfully."));
     }
 
     [HttpPost("register/doctor")]
-    public async Task<IActionResult> RegisterDoctor([FromBody] CreateDoctorDto dto)
+    public async Task<IActionResult> RegisterDoctor([FromBody] CreateDoctorDto dto, CancellationToken cancellationToken = default)
     {
-        await _doctorService.CreateDoctorAsync(dto);
+        await _doctorService.CreateDoctorAsync(dto, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Doctor registered successfully."));
     }
 
     [HttpPost("register/specialist")]
-    public async Task<IActionResult> RegisterSpecialist([FromBody] CreateSpecialistDto dto)
+    public async Task<IActionResult> RegisterSpecialist([FromBody] CreateSpecialistDto dto, CancellationToken cancellationToken = default)
     {
-        await _specialistService.RegisterSpecialistAsync(dto);
+        await _specialistService.RegisterSpecialistAsync(dto, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Specialist registered successfully."));
     }
 
     [Authorize]
     [HttpGet("me")]
-    public async Task<IActionResult> GetCurrentUser()
+    public async Task<IActionResult> GetCurrentUser(CancellationToken cancellationToken = default)
     {
         var userId = RequireUserId();
-        var profile = await _authService.GetCurrentUserAsync(userId);
+        var profile = await _authService.GetCurrentUserAsync(userId, cancellationToken);
         return Ok(ApiResponse<UserProfileDto>.Ok(profile));
     }
 
     [Authorize]
     [HttpPost("change-password")]
-    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto, CancellationToken cancellationToken = default)
     {
         var userId = RequireUserId();
-        await _authService.ChangePasswordAsync(userId, dto);
+        await _authService.ChangePasswordAsync(userId, dto, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Password changed successfully."));
     }
 
     [HttpPost("forgot-password")]
-    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto, CancellationToken cancellationToken = default)
     {
-        await _authService.ForgotPasswordAsync(dto);
+        await _authService.ForgotPasswordAsync(dto, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "If an account with that email exists, a password reset link has been sent."));
     }
 
     [HttpPost("reset-password")]
-    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto, CancellationToken cancellationToken = default)
     {
-        await _authService.ResetPasswordAsync(dto);
+        await _authService.ResetPasswordAsync(dto, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Password has been reset successfully."));
     }
 
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout()
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken = default)
     {
         var userId = RequireUserId();
-        await _authService.LogoutAsync(userId);
+        await _authService.LogoutAsync(userId, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Logged out successfully."));
     }
 

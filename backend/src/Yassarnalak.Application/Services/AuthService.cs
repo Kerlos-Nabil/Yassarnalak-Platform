@@ -26,8 +26,9 @@ public class AuthService : IAuthService
         _configuration = configuration;
     }
 
-    public async Task<AuthResponseDto> LoginAsync(LoginDto dto)
+    public async Task<AuthResponseDto> LoginAsync(LoginDto dto, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var user = await _userManager.FindByEmailAsync(dto.EmailOrUserName)
             ?? await _userManager.FindByNameAsync(dto.EmailOrUserName);
 
@@ -58,8 +59,9 @@ public class AuthService : IAuthService
         };
     }
 
-    public async Task<UserProfileDto> GetCurrentUserAsync(string userId)
+    public async Task<UserProfileDto> GetCurrentUserAsync(string userId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var user = await _userManager.FindByIdAsync(userId);
 
         if (user == null)
@@ -91,8 +93,9 @@ public class AuthService : IAuthService
         };
     }
 
-    public async Task ChangePasswordAsync(string userId, ChangePasswordDto dto)
+    public async Task ChangePasswordAsync(string userId, ChangePasswordDto dto, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var user = await _userManager.FindByIdAsync(userId);
         if (user == null)
         {
@@ -107,8 +110,9 @@ public class AuthService : IAuthService
         }
     }
 
-    public async Task ForgotPasswordAsync(ForgotPasswordDto dto)
+    public async Task ForgotPasswordAsync(ForgotPasswordDto dto, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var user = await _userManager.FindByEmailAsync(dto.Email);
         if (user == null || !user.IsActive || user.Status != UserStatus.Active || string.IsNullOrWhiteSpace(user.Email))
         {
@@ -116,11 +120,12 @@ public class AuthService : IAuthService
         }
 
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-        await _passwordResetNotifier.SendResetTokenAsync(user.Email, token);
+        await _passwordResetNotifier.SendResetTokenAsync(user.Email, token, cancellationToken);
     }
 
-    public async Task ResetPasswordAsync(ResetPasswordDto dto)
+    public async Task ResetPasswordAsync(ResetPasswordDto dto, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var user = await _userManager.FindByEmailAsync(dto.Email);
         if (user == null)
         {
@@ -135,8 +140,9 @@ public class AuthService : IAuthService
         }
     }
 
-    public async Task LogoutAsync(string userId)
+    public async Task LogoutAsync(string userId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var user = await _userManager.FindByIdAsync(userId);
         if (user != null)
         {

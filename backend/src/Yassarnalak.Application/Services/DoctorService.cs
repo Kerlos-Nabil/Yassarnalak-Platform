@@ -22,7 +22,7 @@ public class DoctorService : IDoctorService
         _context = context;
     }
 
-    public async Task CreateDoctorAsync(CreateDoctorDto doctorDto)
+    public async Task CreateDoctorAsync(CreateDoctorDto doctorDto, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(doctorDto);
         IdentityRegistrationHelper.ValidateRequiredCredentials(doctorDto.FullName, doctorDto.Email, doctorDto.Password);
@@ -50,6 +50,6 @@ public class DoctorService : IDoctorService
         };
 
         await IdentityRegistrationHelper.CreateUserWithRoleAsync(
-            _context, _userManager, _roleManager, doctor, doctorDto.Password, "Doctor");
+            _context, _userManager, _roleManager, doctor, doctorDto.Password, "Doctor", cancellationToken);
     }
 }

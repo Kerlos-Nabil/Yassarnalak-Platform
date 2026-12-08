@@ -31,7 +31,7 @@ public class ChildService : IChildService
     }
 
     // #8 Add child
-    public async Task<ChildDto> CreateChildAsync(CreateChildDto dto)
+    public async Task<ChildDto> CreateChildAsync(CreateChildDto dto, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
@@ -49,7 +49,7 @@ public class ChildService : IChildService
             throw new ArgumentException("PIN must be 4 to 6 digits.");
 
         // 2) The parent must exist
-        var parentExists = await _context.Parents.AnyAsync(p => p.Id == parentId);
+        var parentExists = await _context.Parents.AnyAsync(p => p.Id == parentId, cancellationToken);
         if (!parentExists)
             throw new KeyNotFoundException("Parent not found.");
 
@@ -75,13 +75,13 @@ public class ChildService : IChildService
         child.PasswordHash = _passwordHasher.HashPassword(child, dto.Pin);
 
         await IdentityRegistrationHelper.CreateUserWithRoleAsync(
-            _context, _userManager, _roleManager, child, password: null, "Child");
+            _context, _userManager, _roleManager, child, password: null, "Child", cancellationToken);
 
         return ToDto(child);
     }
 
     // #9 List my children
-    public async Task<List<ChildDto>> GetMyChildrenAsync()
+    public async Task<List<ChildDto>> GetMyChildrenAsync(CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
@@ -89,23 +89,23 @@ public class ChildService : IChildService
             .AsNoTracking()
             .Where(c => c.ParentId == parentId && c.IsActive)
             .OrderBy(c => c.FullName)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return children.Select(ToDto).ToList();
     }
 
     // #10 Child details
-    public async Task<ChildDto> GetChildAsync(string id)
+    public async Task<ChildDto> GetChildAsync(string id, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
-        var child = await GetOwnedChildAsync(id, parentId);
+        var child = await GetOwnedChildAsync(id, parentId, cancellationToken);
 
         return ToDto(child);
     }
 
     // #11 Update child
-    public async Task<ChildDto> UpdateChildAsync(string id, UpdateChildDto dto)
+    public async Task<ChildDto> UpdateChildAsync(string id, UpdateChildDto dto, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
@@ -114,40 +114,40 @@ public class ChildService : IChildService
         if (dto.Avatar is { Length: > 255 })
             throw new ArgumentException("Avatar must be at most 255 characters.");
 
-        var child = await GetOwnedChildAsync(id, parentId);
+        var child = await GetOwnedChildAsync(id, parentId, cancellationToken);
 
         child.FullName = dto.Name.Trim();
         child.BirthDate = dto.BirthDate;
         child.LearningDifficulty = dto.LearningDifficulty;
         child.Avatar = dto.Avatar;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         return ToDto(child);
     }
 
     // #12 Deactivate child (soft delete)
-    public async Task DeactivateChildAsync(string id)
+    public async Task DeactivateChildAsync(string id, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
-        var child = await GetOwnedChildAsync(id, parentId);
+        var child = await GetOwnedChildAsync(id, parentId, cancellationToken);
 
         child.IsActive = false;
         child.Status = UserStatus.Inactive;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     // #13 Reset child PIN
-    public async Task ResetPinAsync(string id, ResetPinDto dto)
+    public async Task ResetPinAsync(string id, ResetPinDto dto, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
         if (!IsValidPin(dto.Pin))
             throw new ArgumentException("PIN must be 4 to 6 digits.");
 
-        var child = await GetOwnedChildAsync(id, parentId);
+        var child = await GetOwnedChildAsync(id, parentId, cancellationToken);
 
         child.PasswordHash = _passwordHasher.HashPassword(child, dto.Pin);
         child.SecurityStamp = Guid.NewGuid().ToString();
@@ -156,7 +156,7 @@ public class ChildService : IChildService
         child.AccessFailedCount = 0;
         child.LockoutEnd = null;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     // ----- Helpers -----
@@ -167,10 +167,10 @@ public class ChildService : IChildService
 
     // Rule 5: a parent sees only their own children.
     // Someone else's child (or an inactive one) is reported as "not found" (404).
-    private async Task<Child> GetOwnedChildAsync(string id, string parentId)
+    private async Task<Child> GetOwnedChildAsync(string id, string parentId, CancellationToken cancellationToken)
     {
         var child = await _context.Children
-            .FirstOrDefaultAsync(c => c.Id == id && c.ParentId == parentId && c.IsActive);
+            .FirstOrDefaultAsync(c => c.Id == id && c.ParentId == parentId && c.IsActive, cancellationToken);
 
         return child ?? throw new KeyNotFoundException("Child not found.");
     }

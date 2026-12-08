@@ -8,6 +8,6 @@ namespace Yassarnalak.Application.Interfaces
     public interface IDoctorService
     {
 
-        Task CreateDoctorAsync(CreateDoctorDto doctorDto);
+        Task CreateDoctorAsync(CreateDoctorDto doctorDto, CancellationToken cancellationToken = default);
     }
 }

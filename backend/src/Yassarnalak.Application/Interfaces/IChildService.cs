@@ -4,15 +4,15 @@ namespace Yassarnalak.Application.Interfaces;
 
 public interface IChildService
 {
-    Task<ChildDto> CreateChildAsync(CreateChildDto dto);
+    Task<ChildDto> CreateChildAsync(CreateChildDto dto, CancellationToken cancellationToken = default);
 
-    Task<List<ChildDto>> GetMyChildrenAsync();
+    Task<List<ChildDto>> GetMyChildrenAsync(CancellationToken cancellationToken = default);
 
-    Task<ChildDto> GetChildAsync(string id);
+    Task<ChildDto> GetChildAsync(string id, CancellationToken cancellationToken = default);
 
-    Task<ChildDto> UpdateChildAsync(string id, UpdateChildDto dto);
+    Task<ChildDto> UpdateChildAsync(string id, UpdateChildDto dto, CancellationToken cancellationToken = default);
 
-    Task DeactivateChildAsync(string id);
+    Task DeactivateChildAsync(string id, CancellationToken cancellationToken = default);
 
-    Task ResetPinAsync(string id, ResetPinDto dto);
+    Task ResetPinAsync(string id, ResetPinDto dto, CancellationToken cancellationToken = default);
 }

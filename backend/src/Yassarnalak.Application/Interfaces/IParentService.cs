@@ -7,6 +7,6 @@ namespace Yassarnalak.Application.Interfaces
 {
     public interface IParentService
     {
-        Task RegisterParentAsync(CreateParentDto dto);
+        Task RegisterParentAsync(CreateParentDto dto, CancellationToken cancellationToken = default);
     }
 }

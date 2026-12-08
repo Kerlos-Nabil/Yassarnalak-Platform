@@ -22,7 +22,7 @@ public class SpecialistService : ISpecialistService
         _context = context;
     }
 
-    public async Task RegisterSpecialistAsync(CreateSpecialistDto dto)
+    public async Task RegisterSpecialistAsync(CreateSpecialistDto dto, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dto);
         IdentityRegistrationHelper.ValidateRequiredCredentials(dto.FullName, dto.Email, dto.Password);
@@ -48,6 +48,6 @@ public class SpecialistService : ISpecialistService
         };
 
         await IdentityRegistrationHelper.CreateUserWithRoleAsync(
-            _context, _userManager, _roleManager, specialist, dto.Password, "Specialist");
+            _context, _userManager, _roleManager, specialist, dto.Password, "Specialist", cancellationToken);
     }
 }

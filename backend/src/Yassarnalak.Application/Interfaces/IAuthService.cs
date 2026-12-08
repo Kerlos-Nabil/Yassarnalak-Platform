@@ -4,15 +4,15 @@ namespace Yassarnalak.Application.Interfaces;
 
 public interface IAuthService
 {
-    Task<AuthResponseDto> LoginAsync(LoginDto dto);
+    Task<AuthResponseDto> LoginAsync(LoginDto dto, CancellationToken cancellationToken = default);
 
-    Task<UserProfileDto> GetCurrentUserAsync(string userId);
+    Task<UserProfileDto> GetCurrentUserAsync(string userId, CancellationToken cancellationToken = default);
 
-    Task ChangePasswordAsync(string userId, ChangePasswordDto dto);
+    Task ChangePasswordAsync(string userId, ChangePasswordDto dto, CancellationToken cancellationToken = default);
 
-    Task ForgotPasswordAsync(ForgotPasswordDto dto);
+    Task ForgotPasswordAsync(ForgotPasswordDto dto, CancellationToken cancellationToken = default);
 
-    Task ResetPasswordAsync(ResetPasswordDto dto);
+    Task ResetPasswordAsync(ResetPasswordDto dto, CancellationToken cancellationToken = default);
 
-    Task LogoutAsync(string userId);
+    Task LogoutAsync(string userId, CancellationToken cancellationToken = default);
 }

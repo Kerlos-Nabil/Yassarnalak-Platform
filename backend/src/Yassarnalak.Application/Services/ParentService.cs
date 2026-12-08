@@ -21,7 +21,7 @@ public class ParentService : IParentService
         _context = context;
     }
 
-    public async Task RegisterParentAsync(CreateParentDto dto)
+    public async Task RegisterParentAsync(CreateParentDto dto, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dto);
         IdentityRegistrationHelper.ValidateRequiredCredentials(dto.FullName, dto.Email, dto.Password);
@@ -40,6 +40,6 @@ public class ParentService : IParentService
         };
 
         await IdentityRegistrationHelper.CreateUserWithRoleAsync(
-            _context, _userManager, _roleManager, parent, dto.Password, "Parent");
+            _context, _userManager, _roleManager, parent, dto.Password, "Parent", cancellationToken);
     }
 }

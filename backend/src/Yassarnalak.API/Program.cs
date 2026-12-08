@@ -8,7 +8,6 @@ using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Application.Services;
 using Yassarnalak.Infrastructure.DependencyInjection;
 using Yassarnalak.Infrastructure.Persistence.Seed;
-using Yassarnalak.Infrastructure.Services.Development;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,15 +16,6 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddDataProtection();
-
-
-
-// Development-only stand-ins for services other members still have to deliver.
-// Real implementations registered anywhere take priority (TryAdd).
-if (builder.Environment.IsDevelopment())
-{
-    builder.Services.AddDevelopmentFakes();
-}
 
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()

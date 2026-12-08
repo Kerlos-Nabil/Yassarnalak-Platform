@@ -44,6 +44,8 @@ public static class DependencyInjection
         services.AddScoped<IDoctorRepository, DoctorRepository>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IPasswordResetNotifier, PasswordResetNotifier>();
+        services.AddScoped<IChildAccessChecker, ChildAccessChecker>();
+        services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
 

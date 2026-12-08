@@ -753,6 +753,12 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("birth_date");
 
+                    b.Property<int>("CurrentStreak")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("current_streak");
+
                     b.Property<string>("DoctorId")
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)")
@@ -764,11 +770,21 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(10)")
                         .HasColumnName("gender");
 
+                    b.Property<DateOnly?>("LastActivityDate")
+                        .HasColumnType("date")
+                        .HasColumnName("last_activity_date");
+
                     b.Property<string>("LearningDifficulty")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasColumnName("learning_difficulty");
+
+                    b.Property<int>("LongestStreak")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("longest_streak");
 
                     b.Property<string>("Nickname")
                         .HasMaxLength(50)
@@ -781,6 +797,12 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(450)")
                         .HasColumnName("parent_id");
 
+                    b.Property<int>("Points")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("points");
+
                     b.Property<string>("SpecialistId")
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)")
@@ -792,7 +814,17 @@ namespace Yassarnalak.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SpecialistId");
 
-                    b.ToTable("child", (string)null);
+                    b.HasIndex("Points", "CurrentStreak", "LongestStreak")
+                        .HasDatabaseName("IX_child_leaderboard");
+
+                    b.ToTable("child", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Child_CurrentStreak_NonNegative", "[current_streak] >= 0");
+
+                            t.HasCheckConstraint("CK_Child_LongestStreak_NonNegative", "[longest_streak] >= 0");
+
+                            t.HasCheckConstraint("CK_Child_Points_NonNegative", "[points] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Yassarnalak.Domain.Entities.Doctor", b =>

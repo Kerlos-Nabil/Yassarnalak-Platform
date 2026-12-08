@@ -8,7 +8,12 @@ public class ChildConfiguration : IEntityTypeConfiguration<Child>
 {
     public void Configure(EntityTypeBuilder<Child> builder)
     {
-        builder.ToTable("child");
+        builder.ToTable("child", t =>
+        {
+            t.HasCheckConstraint("CK_Child_Points_NonNegative", "[points] >= 0");
+            t.HasCheckConstraint("CK_Child_CurrentStreak_NonNegative", "[current_streak] >= 0");
+            t.HasCheckConstraint("CK_Child_LongestStreak_NonNegative", "[longest_streak] >= 0");
+        });
 
         builder.Property(c => c.ParentId)
             .HasColumnName("parent_id")
@@ -50,6 +55,25 @@ public class ChildConfiguration : IEntityTypeConfiguration<Child>
         builder.Property(c => c.BirthCertificateUrl)
             .HasColumnName("birth_certificate_url")
             .HasMaxLength(500);
+
+        builder.Property(c => c.Points)
+            .HasColumnName("points")
+            .HasDefaultValue(0);
+
+        builder.Property(c => c.CurrentStreak)
+            .HasColumnName("current_streak")
+            .HasDefaultValue(0);
+
+        builder.Property(c => c.LongestStreak)
+            .HasColumnName("longest_streak")
+            .HasDefaultValue(0);
+
+        builder.Property(c => c.LastActivityDate)
+            .HasColumnName("last_activity_date")
+            .HasColumnType("date");
+
+        builder.HasIndex(c => new { c.Points, c.CurrentStreak, c.LongestStreak })
+            .HasDatabaseName("IX_child_leaderboard");
 
         builder.HasOne(c => c.Parent)
             .WithMany(p => p.Children)

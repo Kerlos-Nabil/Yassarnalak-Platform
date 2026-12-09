@@ -1,6 +1,6 @@
  
-import React, { useState } from 'react';
-import { PlusIcon } from 'lucide-react';
+import { useState } from 'react';
+import { MessageSquareTextIcon, PlusIcon } from 'lucide-react';
 import { SpecialistLayout } from '../components/dashboard/SpecialistLayout';
 import { StatCards } from '../components/dashboard/StatCards';
 import { CaseloadTable } from '../components/dashboard/CaseloadTable';
@@ -41,6 +41,11 @@ export function SpecialistDashboard() {
           </div>
 
           <div className="flex flex-wrap gap-3">
+            <Button variant="secondary" to="/specialist/questions">
+              <MessageSquareTextIcon aria-hidden="true" />
+              أسئلة الأهالي
+            </Button>
+
             <Button variant="secondary" to="/change-password">
               تغيير كلمة المرور
             </Button>

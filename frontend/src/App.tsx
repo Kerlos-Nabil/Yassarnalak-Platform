@@ -19,6 +19,7 @@ import { MyQuestionsPage } from './pages/MyQuestionsPage';
 import { SpecialistQuestionsPage } from './pages/SpecialistQuestionsPage';
 import { ParentProfile } from './pages/ParentProfile';
 import { Leaderboard } from './pages/Leaderboard';
+import { AdminDashboard } from './pages/AdminDashboard';
 import { PendingReview } from './pages/PendingReview';
 import { ResetPassword } from './pages/ResetPassword';
 import { ChangePassword } from './pages/ChangePassword';
@@ -69,7 +70,7 @@ export function App() {
               <Route
                 path="/change-password"
                 element={
-                  <RequireAuth roles={['parent', 'doctor', 'specialist']}>
+                  <RequireAuth roles={['parent', 'doctor', 'specialist', 'admin']}>
                     <ChangePassword />
                   </RequireAuth>
                 }
@@ -98,8 +99,17 @@ export function App() {
               <Route
                 path="/leaderboard"
                 element={
-                  <RequireAuth roles={['parent', 'doctor', 'specialist']}>
+                  <RequireAuth roles={['parent', 'doctor', 'specialist', 'admin']}>
                     <Leaderboard />
+                  </RequireAuth>
+                }
+              />
+
+              <Route
+                path="/admin"
+                element={
+                  <RequireAuth roles={['admin']}>
+                    <AdminDashboard />
                   </RequireAuth>
                 }
               />

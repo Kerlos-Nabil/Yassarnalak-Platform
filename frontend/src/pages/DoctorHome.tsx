@@ -13,6 +13,7 @@ import {
   UsersIcon,
 } from 'lucide-react';
 
+import { Navigate } from 'react-router-dom';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
 import { inputClass } from '../components/signup/Field';
@@ -45,7 +46,7 @@ const dayOptions = [
 ];
 
 export function DoctorHome() {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const { cases } = usePlatform();
 
   const [summary, setSummary] = useState<DoctorDashboardSummary>({
@@ -87,20 +88,25 @@ export function DoctorHome() {
       setSummary(sum);
       setBookingsPage(list);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'تعذر تحميل الحجوزات.');
+      if (err instanceof ApiError && err.status === 403) {
+        await refreshProfile().catch(() => null);
+        setError('حسابك غير معتمد بعد. يرجى انتظار موافقة الإدارة قبل الوصول للحجوزات.');
+      } else {
+        setError(err instanceof ApiError ? err.message : 'تعذر تحميل الحجوزات.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, dateFilter, page]);
+  }, [statusFilter, dateFilter, page, refreshProfile]);
 
   useEffect(() => {
-    if (user?.role === 'doctor') {
+    if (user?.role === 'doctor' && user.status === 'approved') {
       loadBookingsAndSummary();
     }
   }, [user, loadBookingsAndSummary]);
 
   useEffect(() => {
-    if (!showSchedule || user?.role !== 'doctor') return;
+    if (!showSchedule || user?.role !== 'doctor' || user.status !== 'approved') return;
 
     doctorsApi
       .getMySchedule()
@@ -118,6 +124,9 @@ export function DoctorHome() {
   }, [showSchedule, user]);
 
   if (!user) return null;
+  if (user.role === 'doctor' && user.status !== 'approved') {
+    return <Navigate to="/pending" replace />;
+  }
 
   const myCases = cases
     .filter((c) => c.doctorId === user.id)

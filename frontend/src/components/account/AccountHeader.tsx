@@ -56,6 +56,7 @@ export function AccountHeader() {
   } else if (user?.role === 'admin') {
     links.push(
       { to: '/admin', label: 'لوحة الإدارة' },
+      { to: '/leaderboard', label: 'المتصدرون' },
       { to: '/doctors', label: 'الأطباء' }
     );
   } else {

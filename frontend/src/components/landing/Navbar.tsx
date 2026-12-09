@@ -1,8 +1,8 @@
  
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LogInIcon, LogOutIcon, MenuIcon, UserRoundIcon, XIcon } from 'lucide-react';
+import { LogInIcon, LogOutIcon, MenuIcon, ShieldCheckIcon, UserRoundIcon, XIcon } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Logo } from '../ui/Logo';
 import { homePathFor, useAuth } from '../../auth/AuthContext';
@@ -59,6 +59,12 @@ export function Navbar() {
 
          
         <div className="hidden items-center gap-3 lg:flex">
+          {(!user || user.role === 'admin') && (
+            <Button variant="secondary" to="/admin" className="shadow-xs">
+              <ShieldCheckIcon aria-hidden="true" className="w-4 h-4 ml-1.5 text-primary" />
+              لوحة الإدارة
+            </Button>
+          )}
           {user ? (
             <>
               <Button variant="accent" to={accountPath} className="shadow-sm">
@@ -127,6 +133,12 @@ export function Navbar() {
             </ul>
 
             <div className="mt-6 flex flex-col gap-3 pt-5 border-t border-line/30">
+              {(!user || user.role === 'admin') && (
+                <Button variant="secondary" to="/admin" fullWidth onClick={() => setIsOpen(false)}>
+                  <ShieldCheckIcon aria-hidden="true" className="w-4 h-4 ml-2 text-primary" />
+                  لوحة الإدارة
+                </Button>
+              )}
               {user ? (
                 <>
                   <Button variant="accent" to={accountPath} fullWidth onClick={() => setIsOpen(false)}>

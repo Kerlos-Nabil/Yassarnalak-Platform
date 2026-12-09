@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeftIcon, FlameIcon, RotateCcwIcon, StarIcon, TrophyIcon } from 'lucide-react';
 import { Button } from '../ui/Button';
@@ -13,6 +12,7 @@ interface ResultScreenProps {
   streak?: number | null;
   awardedServerPoints?: number | null;
   submittingTask?: boolean;
+  submissionError?: string | null;
   onNext: () => void;
   onRestart: () => void;
 }
@@ -33,6 +33,7 @@ export function ResultScreen({
   streak,
   awardedServerPoints,
   submittingTask,
+  submissionError,
   onNext,
   onRestart
 }: ResultScreenProps) {
@@ -92,6 +93,12 @@ export function ResultScreen({
             : `${toArabicDigits(firstTryCount)} من ${toArabicDigits(total)} من أول محاولة`}
         </span>
       </div>
+
+      {submissionError && (
+        <p role="alert" className="mt-4 rounded-xl bg-error-tint px-4 py-2 text-sm font-semibold text-error">
+          {submissionError}
+        </p>
+      )}
 
       <div className="mt-10 flex w-full max-w-sm flex-col gap-3">
         <Button variant="accent" size="xl" fullWidth onClick={onNext}>

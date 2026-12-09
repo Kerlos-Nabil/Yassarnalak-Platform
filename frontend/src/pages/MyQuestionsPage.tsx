@@ -3,14 +3,16 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRightIcon,
   BadgeCheckIcon,
+  EyeIcon,
   MessageSquarePlusIcon,
   MessageSquareQuoteIcon,
+  XIcon,
 } from 'lucide-react';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
 import { communityApi } from '../api/community';
 import { ApiError } from '../api/client';
-import type { MyQuestion, PagedResult } from '../types/community';
+import type { MyQuestion, PagedResult, QuestionDetails } from '../types/community';
 import { formatArabicDate, getCategoryMeta } from '../components/community/categoryMeta';
 import { QuestionStatusBadge, VisibilityBadge } from '../components/community/QuestionStatusBadge';
 import { Pagination } from '../components/community/Pagination';
@@ -22,6 +24,21 @@ export function MyQuestionsPage() {
   const [data, setData] = useState<PagedResult<MyQuestion> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [selectedDetails, setSelectedDetails] = useState<QuestionDetails | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+
+  const openQuestionDetails = async (questionId: string) => {
+    setLoadingDetails(true);
+    setError('');
+    try {
+      const details = await communityApi.getQuestionDetails(questionId);
+      setSelectedDetails(details);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر تحميل تفاصيل السؤال.');
+    } finally {
+      setLoadingDetails(false);
+    }
+  };
 
   const loadQuestions = useCallback(async () => {
     setLoading(true);
@@ -111,9 +128,20 @@ export function MyQuestionsPage() {
                         <QuestionStatusBadge status={q.status} />
                         <VisibilityBadge isPublished={q.isPublished} />
                       </div>
-                      <span className="text-sm text-ink-soft">
-                        أُرسل في {formatArabicDate(q.createdAt)}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm text-ink-soft">
+                          أُرسل في {formatArabicDate(q.createdAt)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openQuestionDetails(q.id)}
+                          disabled={loadingDetails}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-line bg-cream px-3 text-xs font-bold text-ink transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
+                        >
+                          <EyeIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                          التفاصيل
+                        </button>
+                      </div>
                     </div>
 
                     <h2 className="mt-4 text-xl font-bold text-ink">{q.title}</h2>
@@ -169,6 +197,64 @@ export function MyQuestionsPage() {
           </>
         )}
       </main>
+
+      {selectedDetails && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="my-question-detail-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm"
+          onClick={() => setSelectedDetails(null)}
+        >
+          <div
+            className="w-full max-w-xl rounded-card border border-line bg-surface p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-primary-light px-3 py-1 text-xs font-bold text-primary">
+                  {getCategoryMeta(selectedDetails.category).label}
+                </span>
+                <QuestionStatusBadge status={selectedDetails.status} />
+                <VisibilityBadge isPublished={selectedDetails.isPublished} />
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDetails(null)}
+                className="rounded-full p-2 text-ink-soft hover:bg-primary-light"
+                aria-label="إغلاق"
+              >
+                <XIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            <h2 id="my-question-detail-title" className="mt-4 text-2xl font-bold text-ink">
+              {selectedDetails.title}
+            </h2>
+            <p className="mt-1 text-xs text-ink-soft">
+              تاريخ الإرسال: {formatArabicDate(selectedDetails.createdAt)}
+            </p>
+            <p className="mt-3 whitespace-pre-wrap leading-relaxed text-ink-soft">
+              {selectedDetails.body}
+            </p>
+
+            {selectedDetails.answer ? (
+              <div className="mt-5 rounded-2xl border border-primary/15 bg-cream/80 p-4">
+                <p className="text-xs font-bold text-primary">
+                  رد الأخصائي: {selectedDetails.answer.specialistName}
+                </p>
+                <p className="mt-2 whitespace-pre-wrap leading-relaxed text-ink">
+                  {selectedDetails.answer.body}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-5 rounded-2xl bg-cream/70 px-4 py-3 text-sm text-ink-soft">
+                بانتظار رد الأخصائي.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

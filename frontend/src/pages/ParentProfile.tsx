@@ -22,6 +22,7 @@ import {
   AlertTriangleIcon,
   CheckCircle2Icon,
   AlertCircleIcon,
+  TrophyIcon,
 } from 'lucide-react';
 
 import { Link } from 'react-router-dom';
@@ -37,7 +38,12 @@ import {
   type LearningDifficulty,
   type UpdateChildDto,
 } from '../api/children';
-import { assignmentsApi, type ChildAssignmentItem } from '../api/leaderboard';
+import {
+  assignmentsApi,
+  leaderboardApi,
+  type ChildAssignmentItem,
+  type LeaderboardEntry,
+} from '../api/leaderboard';
 import { ApiError } from '../api/client';
 import type { BookingItem } from '../types/booking';
 import { conditionLabel, conditions, severityLabels } from '../data/conditions';
@@ -190,6 +196,7 @@ export function ParentProfile() {
 
   const [children, setChildren] = useState<ChildDto[]>([]);
   const [childAssignments, setChildAssignments] = useState<Record<string, ChildAssignmentItem[]>>({});
+  const [childRanks, setChildRanks] = useState<Record<string, LeaderboardEntry>>({});
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loadingChildren, setLoadingChildren] = useState(true);
   const [loadingBookings, setLoadingBookings] = useState(true);
@@ -231,10 +238,18 @@ export function ParentProfile() {
     setPageError('');
     setBookingError('');
 
-    const [childrenResult, bookingsResult] = await Promise.allSettled([
+    const [childrenResult, bookingsResult, leaderboardResult] = await Promise.allSettled([
       childrenApi.getMyChildren(),
       bookingsApi.getMyBookings('', 1, 20),
+      leaderboardApi.getLeaderboard(20),
     ]);
+
+    if (leaderboardResult.status === 'fulfilled') {
+      const rankEntries = leaderboardResult.value.myChildren.map(
+        (entry) => [entry.childId, entry] as const,
+      );
+      setChildRanks(Object.fromEntries(rankEntries));
+    }
 
     if (childrenResult.status === 'fulfilled') {
       const loadedChildren = childrenResult.value;
@@ -345,6 +360,11 @@ export function ParentProfile() {
       icon: <PlayCircleIcon className="h-6 w-6" aria-hidden="true" />,
       label: 'تمرين تجريبي',
       to: '/exercise',
+    },
+    {
+      icon: <TrophyIcon className="h-6 w-6" aria-hidden="true" />,
+      label: 'لوحة المتصدرين',
+      to: '/leaderboard',
     },
     {
       icon: <KeyRoundIcon className="h-6 w-6" aria-hidden="true" />,
@@ -731,6 +751,15 @@ export function ParentProfile() {
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF0E6] px-3.5 py-1 text-sm font-bold text-[#C2410C]">
                             سلسلة {toArabicDigits(child.currentStreak ?? 0)} يوم
                           </span>
+                          {childRanks[child.id] && (
+                            <Link
+                              to="/leaderboard"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1 text-sm font-bold text-white hover:opacity-90"
+                            >
+                              <TrophyIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                              المركز #{toArabicDigits(childRanks[child.id].rank)}
+                            </Link>
+                          )}
                           <span className="rounded-full bg-primary-light px-3.5 py-1 text-sm font-bold text-primary">
                             {child.learningDifficulty !== 'unknown'
                               ? (difficultyLabels[child.learningDifficulty] ?? 'غير محدد')

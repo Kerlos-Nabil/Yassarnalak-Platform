@@ -73,7 +73,7 @@ interface AuthValue {
   register: (input: RegisterInput) => Promise<Result>;
   login: (email: string, password: string) => Promise<Result>;
   logout: () => Promise<void>;
-  approveDemo: () => void;
+  refreshProfile: () => Promise<User | null>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -282,6 +282,14 @@ export function AuthProvider({
 
         if (err instanceof ApiError) {
           if (err.status === 401) {
+            const msg = err.message.toLowerCase();
+            if (msg.includes('inactive') || msg.includes('disabled')) {
+              return {
+                ok: false,
+                error: 'هذا الحساب معطّل أو غير نشط. تواصل مع إدارة المنصة.',
+              };
+            }
+
             return {
               ok: false,
               error: 'الإيميل أو كلمة المرور غير صحيحة.',
@@ -345,31 +353,9 @@ export function AuthProvider({
             specialization:
               input.pro?.specialty || 'أخصائي صعوبات تعلم',
           });
-
-          // Specialist account is pending review.
-          // Do not login or call protected endpoints before approval.
-          clearSession();
-
-          const pendingUser: User = {
-            id: '',
-            role: 'specialist',
-            name: fullName,
-            email,
-            phone: phoneNumber,
-            governorate: input.governorate,
-            area: input.area,
-            status: 'pending',
-            pro: input.pro,
-            createdAt: new Date().toISOString(),
-          };
-
-          return {
-            ok: true,
-            user: pendingUser,
-          };
         }
 
-        // Keep existing behavior for parents and doctors.
+        // Sign in immediately so parents go to /profile and pending professionals go to /pending.
         await authApi.login(email, input.password);
 
         const registeredUser = await syncProfileFromToken({
@@ -411,23 +397,20 @@ export function AuthProvider({
     }
   }, [clearSession]);
 
-  // Demo approval for prototype screen compatibility
-  const approveDemo = useCallback(() => {
-    setUser((current) => {
-      if (!current || current.role === 'parent' || current.role === 'admin') {
-        return current;
+  const refreshProfile = useCallback(async (): Promise<User | null> => {
+    const token = getAuthToken();
+    if (!token) return null;
+
+    try {
+      return await syncProfileFromToken();
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
+        clearSession();
+        return null;
       }
-
-      const updated: User = {
-        ...current,
-        status: 'approved',
-      };
-
-      saveSessionUser(updated);
-
-      return updated;
-    });
-  }, []);
+      throw err;
+    }
+  }, [syncProfileFromToken, clearSession]);
 
   const value = useMemo(
     () => ({
@@ -435,9 +418,9 @@ export function AuthProvider({
       register,
       login,
       logout,
-      approveDemo,
+      refreshProfile,
     }),
-    [user, register, login, logout, approveDemo]
+    [user, register, login, logout, refreshProfile]
   );
 
   return (

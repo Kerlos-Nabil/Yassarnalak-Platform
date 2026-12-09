@@ -14,5 +14,7 @@ public static class DatabaseSeeder
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         await TemplateSeeder.SeedAsync(db);
+
+        await DemoDataSeeder.SeedAsync(services);
     }
 }

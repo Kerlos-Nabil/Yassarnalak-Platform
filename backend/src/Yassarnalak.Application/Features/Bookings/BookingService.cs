@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Application.Common.Models;
 using Yassarnalak.Application.Features.Bookings.DTOs;
 using Yassarnalak.Application.Features.Bookings.Validators;
@@ -11,11 +10,21 @@ namespace Yassarnalak.Application.Features.Bookings;
 
 public class BookingService : IBookingService
 {
-    private readonly IApplicationDbContext _db;
+    private readonly IBookingRepository _bookings;
+    private readonly IChildRepository _children;
+    private readonly IDoctorRepository _doctors;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public BookingService(IApplicationDbContext db)
+    public BookingService(
+        IBookingRepository bookings,
+        IChildRepository children,
+        IDoctorRepository doctors,
+        IUnitOfWork unitOfWork)
     {
-        _db = db;
+        _bookings = bookings;
+        _children = children;
+        _doctors = doctors;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<BookingDto> CreateBookingAsync(
@@ -26,17 +35,10 @@ public class BookingService : IBookingService
         var parent = await RequireActiveParentAsync(parentUserId, ct);
         var (childId, doctorId, date, slot, notes) = BookingInputValidator.ValidateCreateBooking(dto);
 
-        var child = await _db.Children
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == childId && c.ParentId == parent.Id && c.IsActive, ct)
+        var child = await _children.GetActiveOwnedByIdReadOnlyAsync(childId, parent.Id, ct)
             ?? throw new NotFoundException("Child not found.");
 
-        var doctor = await _db.Doctors
-            .AsNoTracking()
-            .FirstOrDefaultAsync(d =>
-                d.Id == doctorId &&
-                d.IsActive &&
-                d.VerificationStatus == VerificationStatus.Approved, ct)
+        var doctor = await _doctors.GetApprovedByIdAsync(doctorId, ct)
             ?? throw new NotFoundException("Doctor not found.");
 
         var workDays = DoctorScheduleHelper.ParseWorkDays(doctor.WorkDaysJson);
@@ -60,26 +62,12 @@ public class BookingService : IBookingService
                 });
         }
 
-        var slotTaken = await _db.Bookings
-            .AnyAsync(b =>
-                b.DoctorId == doctor.Id &&
-                b.Date == date &&
-                b.Slot == slot &&
-                b.Status != BookingStatus.Cancelled, ct);
-
-        if (slotTaken)
+        if (await _bookings.IsSlotTakenAsync(doctor.Id, date, slot, ct))
         {
             throw new ConflictException("This appointment slot has already been booked.");
         }
 
-        var duplicateForChild = await _db.Bookings
-            .AnyAsync(b =>
-                b.ParentId == parent.Id &&
-                b.ChildId == child.Id &&
-                b.DoctorId == doctor.Id &&
-                b.Status == BookingStatus.Confirmed, ct);
-
-        if (duplicateForChild)
+        if (await _bookings.HasConfirmedBookingForChildAsync(parent.Id, child.Id, doctor.Id, ct))
         {
             throw new ConflictException("You already have a confirmed booking with this doctor for this child.");
         }
@@ -96,16 +84,7 @@ public class BookingService : IBookingService
             CreatedAt = DateTimeOffset.UtcNow
         };
 
-        _db.Bookings.Add(booking);
-
-        try
-        {
-            await _db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            throw new ConflictException("This appointment slot is no longer available or you already have an active booking with this doctor.");
-        }
+        await _bookings.CreateBookingAsync(booking, ct);
 
         return new BookingDto
         {
@@ -139,47 +118,10 @@ public class BookingService : IBookingService
         CancellationToken ct = default)
     {
         var parent = await RequireActiveParentAsync(parentUserId, ct);
-        var (normalizedPage, normalizedPageSize) = BookingInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
-        var query = _db.Bookings
-            .AsNoTracking()
-            .Where(b => b.ParentId == parent.Id);
-
-        if (status.HasValue)
-        {
-            query = query.Where(b => b.Status == status.Value);
-        }
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderByDescending(b => b.Date)
-            .ThenByDescending(b => b.CreatedAt)
-            .Skip((normalizedPage - 1) * normalizedPageSize)
-            .Take(normalizedPageSize)
-            .Select(b => new BookingDto
-            {
-                Id = b.Id,
-                ChildId = b.ChildId,
-                ChildName = b.Child.FullName,
-                ChildBirthDate = b.Child.BirthDate,
-                ParentId = b.ParentId,
-                ParentName = b.Parent.FullName,
-                ParentPhone = b.Parent.PhoneNumber,
-                DoctorId = b.DoctorId,
-                DoctorName = b.Doctor.FullName,
-                DoctorSpecialty = b.Doctor.Specialty,
-                ClinicName = b.Doctor.ClinicName,
-                ClinicAddress = b.Doctor.ClinicAddress,
-                Price = b.Doctor.Price,
-                Date = b.Date.ToString("yyyy-MM-dd"),
-                Slot = b.Slot,
-                Status = b.Status,
-                Notes = b.Notes,
-                CreatedAt = b.CreatedAt,
-                CancelledAt = b.CancelledAt
-            })
-            .ToListAsync(ct);
+        var (items, totalCount) = await _bookings.GetParentBookingsPageAsync(
+            parent.Id, status, normalizedPage, normalizedPageSize, ct);
 
         return PagedResult<BookingDto>.Create(items, normalizedPage, normalizedPageSize, totalCount);
     }
@@ -193,55 +135,10 @@ public class BookingService : IBookingService
         CancellationToken ct = default)
     {
         var doctor = await RequireApprovedDoctorAsync(doctorUserId, ct);
-        var (normalizedPage, normalizedPageSize) = BookingInputValidator.NormalizePagination(page, pageSize);
+        var (normalizedPage, normalizedPageSize) = PaginationDefaults.Normalize(page, pageSize);
 
-        var query = _db.Bookings
-            .AsNoTracking()
-            .Where(b => b.DoctorId == doctor.Id);
-
-        if (status.HasValue)
-        {
-            query = query.Where(b => b.Status == status.Value);
-        }
-
-        if (date.HasValue)
-        {
-            query = query.Where(b => b.Date == date.Value);
-        }
-
-        var totalCount = await query.CountAsync(ct);
-
-        // Upcoming confirmed appointments ordered soonest first; historical ordered newest first
-        var ordered = status == BookingStatus.Confirmed
-            ? query.OrderBy(b => b.Date).ThenBy(b => b.Slot)
-            : query.OrderByDescending(b => b.Date).ThenByDescending(b => b.CreatedAt);
-
-        var items = await ordered
-            .Skip((normalizedPage - 1) * normalizedPageSize)
-            .Take(normalizedPageSize)
-            .Select(b => new BookingDto
-            {
-                Id = b.Id,
-                ChildId = b.ChildId,
-                ChildName = b.Child.FullName,
-                ChildBirthDate = b.Child.BirthDate,
-                ParentId = b.ParentId,
-                ParentName = b.Parent.FullName,
-                ParentPhone = b.Parent.PhoneNumber,
-                DoctorId = b.DoctorId,
-                DoctorName = b.Doctor.FullName,
-                DoctorSpecialty = b.Doctor.Specialty,
-                ClinicName = b.Doctor.ClinicName,
-                ClinicAddress = b.Doctor.ClinicAddress,
-                Price = b.Doctor.Price,
-                Date = b.Date.ToString("yyyy-MM-dd"),
-                Slot = b.Slot,
-                Status = b.Status,
-                Notes = b.Notes,
-                CreatedAt = b.CreatedAt,
-                CancelledAt = b.CancelledAt
-            })
-            .ToListAsync(ct);
+        var (items, totalCount) = await _bookings.GetDoctorBookingsPageAsync(
+            doctor.Id, status, date, normalizedPage, normalizedPageSize, ct);
 
         return PagedResult<BookingDto>.Create(items, normalizedPage, normalizedPageSize, totalCount);
     }
@@ -251,17 +148,11 @@ public class BookingService : IBookingService
         CancellationToken ct = default)
     {
         var doctor = await RequireApprovedDoctorAsync(doctorUserId, ct);
+        var grouped = await _bookings.GetDoctorStatusCountsAsync(doctor.Id, ct);
 
-        var grouped = await _db.Bookings
-            .AsNoTracking()
-            .Where(b => b.DoctorId == doctor.Id)
-            .GroupBy(b => b.Status)
-            .Select(g => new { Status = g.Key, Count = g.Count() })
-            .ToListAsync(ct);
-
-        var upcoming = grouped.FirstOrDefault(x => x.Status == BookingStatus.Confirmed)?.Count ?? 0;
-        var examined = grouped.FirstOrDefault(x => x.Status == BookingStatus.Examined)?.Count ?? 0;
-        var cancelled = grouped.FirstOrDefault(x => x.Status == BookingStatus.Cancelled)?.Count ?? 0;
+        var upcoming = grouped.FirstOrDefault(x => x.Status == BookingStatus.Confirmed).Count;
+        var examined = grouped.FirstOrDefault(x => x.Status == BookingStatus.Examined).Count;
+        var cancelled = grouped.FirstOrDefault(x => x.Status == BookingStatus.Cancelled).Count;
 
         return new DoctorDashboardSummaryDto
         {
@@ -294,32 +185,7 @@ public class BookingService : IBookingService
             throw new ForbiddenException("You are not authorized to access bookings.");
         }
 
-        var booking = await _db.Bookings
-            .AsNoTracking()
-            .Where(b => b.Id == bookingId)
-            .Select(b => new BookingDto
-            {
-                Id = b.Id,
-                ChildId = b.ChildId,
-                ChildName = b.Child.FullName,
-                ChildBirthDate = b.Child.BirthDate,
-                ParentId = b.ParentId,
-                ParentName = b.Parent.FullName,
-                ParentPhone = b.Parent.PhoneNumber,
-                DoctorId = b.DoctorId,
-                DoctorName = b.Doctor.FullName,
-                DoctorSpecialty = b.Doctor.Specialty,
-                ClinicName = b.Doctor.ClinicName,
-                ClinicAddress = b.Doctor.ClinicAddress,
-                Price = b.Doctor.Price,
-                Date = b.Date.ToString("yyyy-MM-dd"),
-                Slot = b.Slot,
-                Status = b.Status,
-                Notes = b.Notes,
-                CreatedAt = b.CreatedAt,
-                CancelledAt = b.CancelledAt
-            })
-            .FirstOrDefaultAsync(ct)
+        var booking = await _bookings.GetDetailDtoByIdAsync(bookingId, ct)
             ?? throw new NotFoundException("Booking not found.");
 
         if ((isParent && booking.ParentId != userId) || (isDoctor && booking.DoctorId != userId))
@@ -337,11 +203,7 @@ public class BookingService : IBookingService
     {
         var parent = await RequireActiveParentAsync(parentUserId, ct);
 
-        var booking = await _db.Bookings
-            .Include(b => b.Child)
-            .Include(b => b.Parent)
-            .Include(b => b.Doctor)
-            .FirstOrDefaultAsync(b => b.Id == bookingId, ct)
+        var booking = await _bookings.GetByIdWithDetailsAsync(bookingId, ct)
             ?? throw new NotFoundException("Booking not found.");
 
         if (booking.ParentId != parent.Id)
@@ -349,17 +211,9 @@ public class BookingService : IBookingService
             throw new ForbiddenException("You can only cancel your own bookings.");
         }
 
-        if (booking.Status != BookingStatus.Confirmed)
-        {
-            throw new ConflictException($"Only confirmed bookings can be cancelled (current status: {booking.Status}).");
-        }
+        booking.Cancel(DateTimeOffset.UtcNow);
 
-        var now = DateTimeOffset.UtcNow;
-        booking.Status = BookingStatus.Cancelled;
-        booking.CancelledAt = now;
-        booking.UpdatedAt = now;
-
-        await _db.SaveChangesAsync(ct);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return MapToDto(booking);
     }
@@ -371,11 +225,7 @@ public class BookingService : IBookingService
     {
         var doctor = await RequireApprovedDoctorAsync(doctorUserId, ct);
 
-        var booking = await _db.Bookings
-            .Include(b => b.Child)
-            .Include(b => b.Parent)
-            .Include(b => b.Doctor)
-            .FirstOrDefaultAsync(b => b.Id == bookingId, ct)
+        var booking = await _bookings.GetByIdWithDetailsAsync(bookingId, ct)
             ?? throw new NotFoundException("Booking not found.");
 
         if (booking.DoctorId != doctor.Id)
@@ -383,15 +233,9 @@ public class BookingService : IBookingService
             throw new ForbiddenException("You can only update bookings assigned to you.");
         }
 
-        if (booking.Status != BookingStatus.Confirmed)
-        {
-            throw new ConflictException($"Only confirmed bookings can be marked as examined (current status: {booking.Status}).");
-        }
+        booking.MarkExamined(DateTimeOffset.UtcNow);
 
-        booking.Status = BookingStatus.Examined;
-        booking.UpdatedAt = DateTimeOffset.UtcNow;
-
-        await _db.SaveChangesAsync(ct);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return MapToDto(booking);
     }
@@ -426,8 +270,7 @@ public class BookingService : IBookingService
             throw new UnauthorizedAccessException("User is not authenticated.");
         }
 
-        var parent = await _db.Parents
-            .FirstOrDefaultAsync(p => p.Id == parentUserId, ct)
+        var parent = await _bookings.GetParentByIdReadOnlyAsync(parentUserId, ct)
             ?? throw new ForbiddenException("Only parents can perform this action.");
 
         if (!parent.IsActive)
@@ -445,8 +288,7 @@ public class BookingService : IBookingService
             throw new UnauthorizedAccessException("User is not authenticated.");
         }
 
-        var doctor = await _db.Doctors
-            .FirstOrDefaultAsync(d => d.Id == doctorUserId, ct)
+        var doctor = await _doctors.GetByIdAsync(doctorUserId, asNoTracking: true, ct)
             ?? throw new ForbiddenException("Only verified doctors can perform this action.");
 
         if (!doctor.IsActive)

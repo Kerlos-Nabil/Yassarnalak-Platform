@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeftIcon, RotateCcwIcon, StarIcon } from 'lucide-react';
+import { ArrowLeftIcon, FlameIcon, RotateCcwIcon, StarIcon, TrophyIcon } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { mascotName, mascotUrl } from '../../data/exercise';
 import { toArabicDigits } from '../../utils/numbers';
@@ -10,6 +10,9 @@ interface ResultScreenProps {
   points: number;
   firstTryCount: number;
   total: number;
+  streak?: number | null;
+  awardedServerPoints?: number | null;
+  submittingTask?: boolean;
   onNext: () => void;
   onRestart: () => void;
 }
@@ -22,7 +25,17 @@ const messages: Record<number, {title: string;body: string;}> = {
 
 const ease = [0.23, 1, 0.32, 1] as const;
 
-export function ResultScreen({ stars, points, firstTryCount, total, onNext, onRestart }: ResultScreenProps) {
+export function ResultScreen({
+  stars,
+  points,
+  firstTryCount,
+  total,
+  streak,
+  awardedServerPoints,
+  submittingTask,
+  onNext,
+  onRestart
+}: ResultScreenProps) {
   const reduceMotion = useReducedMotion();
   const message = messages[stars];
 
@@ -64,10 +77,19 @@ export function ResultScreen({ stars, points, firstTryCount, total, onNext, onRe
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <span className="inline-flex items-center gap-2 rounded-full bg-kid-sun px-5 py-2 text-xl font-bold text-ink">
-          <StarIcon className="h-5 w-5 fill-ink" aria-hidden="true" />+{toArabicDigits(points)} نقطة
+          <StarIcon className="h-5 w-5 fill-ink" aria-hidden="true" />
+          +{toArabicDigits(awardedServerPoints ?? points)} نقطة
         </span>
+        {typeof streak === 'number' && streak > 0 && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF0E6] px-4 py-2 text-base font-bold text-[#C2410C]">
+            <FlameIcon className="h-4 w-4 fill-[#F97316] text-[#EA580C]" aria-hidden="true" />
+            سلسلة {toArabicDigits(streak)} يوم
+          </span>
+        )}
         <span className="text-base text-ink-soft">
-          {toArabicDigits(firstTryCount)} من {toArabicDigits(total)} من أول محاولة
+          {submittingTask
+            ? 'جاري تسجيل النقاط...'
+            : `${toArabicDigits(firstTryCount)} من ${toArabicDigits(total)} من أول محاولة`}
         </span>
       </div>
 
@@ -75,6 +97,10 @@ export function ResultScreen({ stars, points, firstTryCount, total, onNext, onRe
         <Button variant="accent" size="xl" fullWidth onClick={onNext}>
           التمرين التالي
           <ArrowLeftIcon aria-hidden="true" />
+        </Button>
+        <Button variant="secondary" to="/leaderboard" fullWidth>
+          <TrophyIcon aria-hidden="true" />
+          شاهد لوحة المتصدرين
         </Button>
         <Button variant="ghost" fullWidth onClick={onRestart}>
           <RotateCcwIcon aria-hidden="true" />

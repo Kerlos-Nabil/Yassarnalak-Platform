@@ -30,14 +30,7 @@ public class ExerciseTemplatesController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(string id, CancellationToken ct)
     {
-        try
-        {
-            var template = await _templateService.GetByIdAsync(id, ct);
-            return Ok(ApiResponse<ExerciseTemplateDto>.Ok(template));
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { success = false, data = (object?)null, message = ex.Message });
-        }
+        var template = await _templateService.GetByIdAsync(id, ct);
+        return Ok(ApiResponse<ExerciseTemplateDto>.Ok(template));
     }
 }

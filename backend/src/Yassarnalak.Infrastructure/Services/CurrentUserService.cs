@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
 using Yassarnalak.Application.Interfaces;
 
 namespace Yassarnalak.Infrastructure.Services;
@@ -8,12 +7,10 @@ namespace Yassarnalak.Infrastructure.Services;
 public class CurrentUserService : ICurrentUserService
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly IConfiguration _configuration;
 
-    public CurrentUserService(IHttpContextAccessor httpContextAccessor, IConfiguration configuration)
+    public CurrentUserService(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
-        _configuration = configuration;
     }
 
     public string? UserId
@@ -27,8 +24,7 @@ public class CurrentUserService : ICurrentUserService
                     ?? user.FindFirstValue("sub");
             }
 
-            // Preserve temporary fallback for unauthenticated ChildrenController testing when Fake:ParentId is set
-            return _configuration["Fake:ParentId"];
+            return null;
         }
     }
 
@@ -46,5 +42,19 @@ public class CurrentUserService : ICurrentUserService
         }
     }
 
-    public bool IsVerified => true;
+    public bool IsVerified
+    {
+        get
+        {
+            var user = _httpContextAccessor.HttpContext?.User;
+            if (user?.Identity?.IsAuthenticated != true)
+            {
+                return false;
+            }
+
+            var verificationClaim = user.FindFirstValue("verification_status");
+            return string.IsNullOrEmpty(verificationClaim) ||
+                   string.Equals(verificationClaim, "Approved", StringComparison.OrdinalIgnoreCase);
+        }
+    }
 }

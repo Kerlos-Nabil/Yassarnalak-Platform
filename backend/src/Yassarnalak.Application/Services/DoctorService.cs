@@ -1,52 +1,46 @@
-using Microsoft.AspNetCore.Identity;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Exceptions;
 
 namespace Yassarnalak.Application.Services;
 
 public class DoctorService : IDoctorService
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly IIdentityService _identityService;
 
-    public DoctorService(
-        UserManager<ApplicationUser> userManager,
-        RoleManager<IdentityRole> roleManager)
+    public DoctorService(IIdentityService identityService)
     {
-        _userManager = userManager;
-        _roleManager = roleManager;
+        _identityService = identityService;
     }
 
-    public async Task CreateDoctorAsync(CreateDoctorDto doctorDto)
+    public async Task CreateDoctorAsync(CreateDoctorDto doctorDto, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(doctorDto);
+        IdentityRegistrationHelper.ValidateRequiredCredentials(doctorDto.FullName, doctorDto.Email, doctorDto.Password);
+        IdentityRegistrationHelper.ValidateExperienceYears(doctorDto.ExperienceYears);
+
+        if (string.IsNullOrWhiteSpace(doctorDto.Specialty))
+        {
+            throw new DomainValidationException("Specialty is required.");
+        }
+
+        var email = doctorDto.Email.Trim();
         var doctor = new Doctor
         {
-            UserName = doctorDto.Email,
-            Email = doctorDto.Email,
-            PhoneNumber = doctorDto.PhoneNumber,
-            FullName = doctorDto.FullName,
-            Governorate = doctorDto.Governorate,
-            Area = doctorDto.Area,
-            Specialty = doctorDto.Specialty,
-            ClinicName = doctorDto.ClinicName,
-            ClinicAddress = doctorDto.ClinicAddress,
+            UserName = email,
+            Email = email,
+            PhoneNumber = doctorDto.PhoneNumber?.Trim(),
+            FullName = doctorDto.FullName.Trim(),
+            Governorate = doctorDto.Governorate?.Trim(),
+            Area = doctorDto.Area?.Trim(),
+            Specialty = doctorDto.Specialty.Trim(),
+            ClinicName = doctorDto.ClinicName?.Trim(),
+            ClinicAddress = doctorDto.ClinicAddress?.Trim(),
             ExperienceYears = doctorDto.ExperienceYears,
-            Bio = doctorDto.Bio
+            Bio = doctorDto.Bio?.Trim()
         };
 
-        var result = await _userManager.CreateAsync(doctor, doctorDto.Password);
-
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
-        }
-
-        if (!await _roleManager.RoleExistsAsync("Doctor"))
-        {
-            await _roleManager.CreateAsync(new IdentityRole("Doctor"));
-        }
-
-        await _userManager.AddToRoleAsync(doctor, "Doctor");
+        await _identityService.CreateUserWithRoleAsync(doctor, doctorDto.Password, "Doctor", cancellationToken);
     }
 }

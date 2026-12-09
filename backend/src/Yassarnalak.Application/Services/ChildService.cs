@@ -1,39 +1,35 @@
-﻿using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Enums;
+using Yassarnalak.Domain.Exceptions;
 
 namespace Yassarnalak.Application.Services;
 
 public class ChildService : IChildService
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<IdentityRole> _roleManager;
-    private readonly IPasswordHasher<ApplicationUser> _passwordHasher;
-    private readonly IApplicationDbContext _context;
+    private readonly IChildRepository _children;
+    private readonly IIdentityService _identityService;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUser;
 
     public ChildService(
-        UserManager<ApplicationUser> userManager,
-        RoleManager<IdentityRole> roleManager,
-        IPasswordHasher<ApplicationUser> passwordHasher,
-        IApplicationDbContext context,
+        IChildRepository children,
+        IIdentityService identityService,
+        IUnitOfWork unitOfWork,
         ICurrentUserService currentUser)
     {
-        _userManager = userManager;
-        _roleManager = roleManager;
-        _passwordHasher = passwordHasher;
-        _context = context;
+        _children = children;
+        _identityService = identityService;
+        _unitOfWork = unitOfWork;
         _currentUser = currentUser;
     }
 
     // #8 Add child
-    public async Task<ChildDto> CreateChildAsync(CreateChildDto dto)
+    public async Task<ChildDto> CreateChildAsync(CreateChildDto dto, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
-        // 1) Validation
         ValidateNameAndBirthDate(dto.Name, dto.BirthDate);
 
         if (string.IsNullOrWhiteSpace(dto.Username))
@@ -46,17 +42,14 @@ public class ChildService : IChildService
         if (!IsValidPin(dto.Pin))
             throw new ArgumentException("PIN must be 4 to 6 digits.");
 
-        // 2) The parent must exist
-        var parentExists = await _context.Parents.AnyAsync(p => p.Id == parentId);
+        var parentExists = await _children.ParentExistsAsync(parentId, cancellationToken);
         if (!parentExists)
             throw new KeyNotFoundException("Parent not found.");
 
-        // 3) Username must be unique
         var username = dto.Username.Trim();
-        if (await _userManager.FindByNameAsync(username) is not null)
-            throw new InvalidOperationException("Username is already taken.");
+        if (await _identityService.FindByNameAsync(username, cancellationToken) is not null)
+            throw new ConflictException("Username is already taken.");
 
-        // 4) Create the child account
         var child = new Child
         {
             UserName = username,
@@ -70,51 +63,36 @@ public class ChildService : IChildService
 
         // The PIN is the child's password. We hash it directly because
         // Identity's password rules (min 6 chars) are meant for parents.
-        child.PasswordHash = _passwordHasher.HashPassword(child, dto.Pin);
+        child.PasswordHash = _identityService.HashPassword(child, dto.Pin);
 
-        var result = await _userManager.CreateAsync(child);
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException(
-                string.Join(", ", result.Errors.Select(e => e.Description)));
-        }
-
-        if (!await _roleManager.RoleExistsAsync("Child"))
-        {
-            await _roleManager.CreateAsync(new IdentityRole("Child"));
-        }
-
-        await _userManager.AddToRoleAsync(child, "Child");
+        await _identityService.CreateUserWithRoleAsync(child, password: null, "Child", cancellationToken);
 
         return ToDto(child);
     }
 
     // #9 List my children
-    public async Task<List<ChildDto>> GetMyChildrenAsync()
+    public async Task<List<ChildDto>> GetMyChildrenAsync(CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
-        var children = await _context.Children
-            .AsNoTracking()
-            .Where(c => c.ParentId == parentId && c.IsActive)
-            .OrderBy(c => c.FullName)
-            .ToListAsync();
+        var children = await _children.GetActiveByParentAsync(parentId, cancellationToken);
 
         return children.Select(ToDto).ToList();
     }
 
     // #10 Child details
-    public async Task<ChildDto> GetChildAsync(string id)
+    public async Task<ChildDto> GetChildAsync(string id, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
-        var child = await GetOwnedChildAsync(id, parentId);
+        var child = await _children.GetActiveOwnedByIdReadOnlyAsync(id, parentId, cancellationToken)
+            ?? throw new KeyNotFoundException("Child not found.");
 
         return ToDto(child);
     }
 
     // #11 Update child
-    public async Task<ChildDto> UpdateChildAsync(string id, UpdateChildDto dto)
+    public async Task<ChildDto> UpdateChildAsync(string id, UpdateChildDto dto, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
@@ -123,48 +101,47 @@ public class ChildService : IChildService
         if (dto.Avatar is { Length: > 255 })
             throw new ArgumentException("Avatar must be at most 255 characters.");
 
-        var child = await GetOwnedChildAsync(id, parentId);
+        var child = await GetOwnedChildAsync(id, parentId, cancellationToken);
 
         child.FullName = dto.Name.Trim();
         child.BirthDate = dto.BirthDate;
         child.LearningDifficulty = dto.LearningDifficulty;
         child.Avatar = dto.Avatar;
 
-        await _context.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return ToDto(child);
     }
 
     // #12 Deactivate child (soft delete)
-    public async Task DeactivateChildAsync(string id)
+    public async Task DeactivateChildAsync(string id, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
-        var child = await GetOwnedChildAsync(id, parentId);
+        var child = await GetOwnedChildAsync(id, parentId, cancellationToken);
 
-        child.IsActive = false;
+        child.Disable();
 
-        await _context.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     // #13 Reset child PIN
-    public async Task ResetPinAsync(string id, ResetPinDto dto)
+    public async Task ResetPinAsync(string id, ResetPinDto dto, CancellationToken cancellationToken = default)
     {
         var parentId = GetCurrentParentId();
 
         if (!IsValidPin(dto.Pin))
             throw new ArgumentException("PIN must be 4 to 6 digits.");
 
-        var child = await GetOwnedChildAsync(id, parentId);
+        var child = await GetOwnedChildAsync(id, parentId, cancellationToken);
 
-        child.PasswordHash = _passwordHasher.HashPassword(child, dto.Pin);
+        child.PasswordHash = _identityService.HashPassword(child, dto.Pin);
         child.SecurityStamp = Guid.NewGuid().ToString();
 
-        // Clears any lockout
         child.AccessFailedCount = 0;
         child.LockoutEnd = null;
 
-        await _context.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     // ----- Helpers -----
@@ -173,15 +150,9 @@ public class ChildService : IChildService
         _currentUser.UserId
         ?? throw new UnauthorizedAccessException("User is not authenticated.");
 
-    // Rule 5: a parent sees only their own children.
-    // Someone else's child (or an inactive one) is reported as "not found" (404).
-    private async Task<Child> GetOwnedChildAsync(string id, string parentId)
-    {
-        var child = await _context.Children
-            .FirstOrDefaultAsync(c => c.Id == id && c.ParentId == parentId && c.IsActive);
-
-        return child ?? throw new KeyNotFoundException("Child not found.");
-    }
+    private async Task<Child> GetOwnedChildAsync(string id, string parentId, CancellationToken cancellationToken) =>
+        await _children.GetActiveOwnedByIdAsync(id, parentId, cancellationToken)
+        ?? throw new KeyNotFoundException("Child not found.");
 
     private static void ValidateNameAndBirthDate(string? name, DateOnly birthDate)
     {
@@ -207,7 +178,10 @@ public class ChildService : IChildService
         LearningDifficulty = child.LearningDifficulty,
         IsActive = child.IsActive,
         Username = child.UserName ?? string.Empty,
-        Avatar = child.Avatar
+        Avatar = child.Avatar,
+        Points = child.Points,
+        CurrentStreak = child.CurrentStreak,
+        LongestStreak = child.LongestStreak
     };
 
     private static string CalculateAgeText(DateOnly birthDate)

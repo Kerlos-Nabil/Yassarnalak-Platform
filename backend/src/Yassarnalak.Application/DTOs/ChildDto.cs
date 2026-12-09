@@ -24,5 +24,11 @@ namespace Yassarnalak.Application.DTOs
         public string Username { get; set; } = null!;
 
         public string? Avatar { get; set; }
+
+        public int Points { get; set; }
+
+        public int CurrentStreak { get; set; }
+
+        public int LongestStreak { get; set; }
     }
 }

@@ -36,7 +36,7 @@ public class QuestionAnswerDto
     public DateTimeOffset CreatedAt { get; init; }
 }
 
-public class MyQuestionDto
+public abstract class QuestionItemBaseDto
 {
     public string Id { get; init; } = null!;
 
@@ -57,46 +57,16 @@ public class MyQuestionDto
     public QuestionAnswerDto? Answer { get; init; }
 }
 
-public class SpecialistQuestionDto
+public class MyQuestionDto : QuestionItemBaseDto
 {
-    public string Id { get; init; } = null!;
-
-    public string Category { get; init; } = null!;
-
-    public string Title { get; init; } = null!;
-
-    public string Body { get; init; } = null!;
-
-    public QuestionStatus Status { get; init; }
-
-    public bool IsPublished { get; init; }
-
-    public DateTimeOffset CreatedAt { get; init; }
-
-    public DateTimeOffset? PublishedAt { get; init; }
-
-    public QuestionAnswerDto? Answer { get; init; }
 }
 
-public class QuestionDetailsDto
+public class SpecialistQuestionDto : QuestionItemBaseDto
 {
-    public string Id { get; init; } = null!;
+}
 
-    public string Category { get; init; } = null!;
-
-    public string Title { get; init; } = null!;
-
-    public string Body { get; init; } = null!;
-
-    public QuestionStatus Status { get; init; }
-
-    public bool IsPublished { get; init; }
-
-    public DateTimeOffset CreatedAt { get; init; }
-
-    public DateTimeOffset? PublishedAt { get; init; }
-
-    public QuestionAnswerDto? Answer { get; init; }
+public class QuestionDetailsDto : QuestionItemBaseDto
+{
 }
 
 public class PublicAnswerDto

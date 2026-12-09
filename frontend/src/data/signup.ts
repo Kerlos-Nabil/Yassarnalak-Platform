@@ -34,11 +34,6 @@ export const governorates: Record<string, string[]> = {
 
 export const governorateNames = Object.keys(governorates);
 
-export const specialties = [
-'أخصائي صعوبات تعلم',
-'أخصائي تخاطب',
-'أخصائي نفسي',
-'طب أطفال / مخ وأعصاب',
-'تربية خاصة'];
+ 
 
 export const maxFileMb = 5;

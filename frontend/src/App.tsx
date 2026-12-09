@@ -28,7 +28,7 @@ import { GuestOnly, RequireAuth } from './auth/RequireAuth';
 
 import { AccessibilityProvider } from './a11y/AccessibilityProvider';
 import { AccessibilityWidget } from './a11y/AccessibilityWidget';
-
+import { DyslexiaDetails } from './pages/DyslexiaDetails';
 export function App() {
   useEffect(() => {
     document.documentElement.dir = 'rtl';
@@ -75,7 +75,7 @@ export function App() {
                   </RequireAuth>
                 }
               />
-
+<Route path="/dyslexia" element={<DyslexiaDetails />} />
               <Route path="/signup" element={<SignUp />} />
 
               <Route

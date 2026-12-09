@@ -1,4 +1,5 @@
  
+ 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   AccessibilityIcon,
@@ -70,14 +71,12 @@ const emptyChildForm: {
   name: string;
   birthDate: string;
   gender: string;
-  learningDifficulty: LearningDifficulty;
   username: string;
   pin: string;
 } = {
   name: '',
   birthDate: '',
   gender: '',
-  learningDifficulty: 'unknown',
   username: '',
   pin: '',
 };
@@ -428,7 +427,7 @@ export function ParentProfile() {
       name: addForm.name.trim(),
       birthDate: addForm.birthDate,
       gender: addForm.gender,
-      learningDifficulty: addForm.learningDifficulty,
+      learningDifficulty: 'unknown',
       username: addForm.username.trim(),
       pin: addForm.pin,
     };
@@ -903,15 +902,6 @@ export function ParentProfile() {
                     <option value="Male">ذكر</option>
                     <option value="Female">أنثى</option>
                   </select>
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="font-semibold text-ink">صعوبة التعلم</span>
-                  {renderDifficultySelect(
-                    addForm.learningDifficulty,
-                    (value) =>
-                      setAddForm({ ...addForm, learningDifficulty: value }),
-                  )}
                 </label>
 
                 <label className="block space-y-1">

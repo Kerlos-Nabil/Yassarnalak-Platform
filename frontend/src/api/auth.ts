@@ -1,40 +1,5 @@
 
-// import { apiRequest, setAuthToken } from './client';
-
-// export interface LoginInput {
-//   emailOrUserName: string;
-//   password: string;
-// }
-
-// export interface LoginResponse {
-//   userId: string;
-//   fullName: string;
-//   email: string;
-//   role: string;
-//   token: string;
-//   expiresAt: string;
-// }
-
-// export const authApi = {
-//   async login(input: LoginInput) {
-//     const response = await apiRequest<LoginResponse>(
-//       '/api/auth/login',
-//       {
-//         method: 'POST',
-//         body: JSON.stringify(input),
-//         auth: false,
-//       }
-//     );
-
-//     setAuthToken(response.token);
-
-//     const { token, ...user } = response;
-
-//     return user;
-//   },
-// };
-
-
+ 
  
   
  
@@ -81,8 +46,8 @@ interface RegisterParentInput extends RegisterBaseInput {
   relationType: string | null;
 }
 
-interface RegisterDoctorInput extends RegisterBaseInput {
-  specialty: string;
+ interface RegisterDoctorInput extends RegisterBaseInput {
+  specialty?: string;
   clinicName: string | null;
 }
 

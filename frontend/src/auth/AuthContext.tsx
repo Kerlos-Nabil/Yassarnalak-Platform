@@ -1,4 +1,6 @@
  
+ 
+ 
 import React, {
   createContext,
   useCallback,
@@ -30,7 +32,6 @@ export interface ChildInfo {
 }
 
 export interface ProInfo {
-  specialty: string;
   licenseNo: string;
   workplace: string;
   documents: string[];
@@ -212,7 +213,6 @@ export function AuthProvider({
     async (extras?: Partial<User>): Promise<User> => {
       const profile = await authApi.getMe();
 
-      // Preserve locally cached information not returned by the API
       const cachedUser = loadCachedUser();
 
       const mapped = mapProfileToUser(profile, {
@@ -256,7 +256,6 @@ export function AuthProvider({
       try {
         const email = normalizeEmail(emailRaw);
 
-        // Login saves the token inside authApi.login
         const authRes = await authApi.login(email, password);
 
         const normalizedRole = authRes.role.toLowerCase();
@@ -270,7 +269,6 @@ export function AuthProvider({
           };
         }
 
-        // Get current user using the saved token
         const loggedInUser = await syncProfileFromToken();
 
         return {
@@ -283,6 +281,7 @@ export function AuthProvider({
         if (err instanceof ApiError) {
           if (err.status === 401) {
             const msg = err.message.toLowerCase();
+
             if (msg.includes('inactive') || msg.includes('disabled')) {
               return {
                 ok: false,
@@ -339,7 +338,6 @@ export function AuthProvider({
             phoneNumber,
             governorate: input.governorate,
             area: input.area,
-            specialty: input.pro?.specialty?.trim() || '',
             clinicName: input.pro?.workplace?.trim() || null,
           });
         } else {
@@ -350,12 +348,10 @@ export function AuthProvider({
             phoneNumber,
             governorate: input.governorate,
             area: input.area,
-            specialization:
-              input.pro?.specialty || 'أخصائي صعوبات تعلم',
+            specialization: 'أخصائي صعوبات تعلم',
           });
         }
 
-        // Sign in immediately so parents go to /profile and pending professionals go to /pending.
         await authApi.login(email, input.password);
 
         const registeredUser = await syncProfileFromToken({
@@ -408,6 +404,7 @@ export function AuthProvider({
         clearSession();
         return null;
       }
+
       throw err;
     }
   }, [syncProfileFromToken, clearSession]);
@@ -429,8 +426,3 @@ export function AuthProvider({
     </AuthContext.Provider>
   );
 }
-
- 
-  
- 
- 

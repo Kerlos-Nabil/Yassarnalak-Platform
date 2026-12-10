@@ -188,30 +188,7 @@ export function Controls() {
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend className={sectionTitle}>عمى الألوان</legend>
-        <div className="mt-2 grid grid-cols-4 gap-1 rounded-full border border-white/25 bg-white/5 p-1" role="radiogroup" aria-label="نوع عمى الألوان">
-          {colorBlindOptions.map((o) => {
-            const on = s.colorBlind === o.id;
-            return (
-              <button
-                key={o.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => update('colorBlind', o.id)}
-                className={`min-h-[44px] rounded-full px-1 text-[14px] font-bold transition-colors duration-200 ${on ? 'bg-accent text-ink' : 'text-white hover:bg-white/10'}`}>
-                
-                {o.label}
-              </button>);
-
-          })}
-        </div>
-      </fieldset>
-
       <div className="space-y-2">
-        <Toggle label="شريط القراءة" hint="شريط بيتحرك مع الماوس أو إصبعك" icon={<RulerIcon className="h-6 w-6" aria-hidden="true" />} checked={s.ruler} onChange={(v) => update('ruler', v)} />
-        <Toggle label="إيقاف الحركة والوميض" hint="من غير أي حركة في الموقع" icon={<WindIcon className="h-6 w-6" aria-hidden="true" />} checked={s.calm} onChange={(v) => update('calm', v)} />
         <Toggle label="تصفح بلوحة المفاتيح" hint="إطار تركيز أوضح عند التنقل" icon={<KeyboardIcon className="h-6 w-6" aria-hidden="true" />} checked={s.keyboard} onChange={(v) => update('keyboard', v)} />
       </div>
     </section>);

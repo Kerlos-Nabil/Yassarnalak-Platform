@@ -2,15 +2,21 @@ import { useEffect, useState } from 'react';
 import {
   ArchiveIcon,
   CopyIcon,
+  PencilIcon,
   PlusIcon,
+  SendIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react';
 import { SpecialistLayout } from '../components/dashboard/SpecialistLayout';
 import { Button } from '../components/ui/Button';
 import {
+  AudioSource,
   exercisesApi,
   ExerciseStatus,
+  LearningDifficulty,
   SkillLevel,
+  type ExerciseDto,
   type ExerciseListItemDto,
 } from '../api/exercises';
 
@@ -38,6 +44,9 @@ export function ExerciseLibrary() {
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<ExerciseStatus | 'all'>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ExerciseDto | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const load = async (filter: ExerciseStatus | 'all' = statusFilter) => {
     try {
@@ -93,6 +102,51 @@ export function ExerciseLibrary() {
       setError(err instanceof Error ? err.message : 'تعذر حذف التمرين.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const openEdit = async (id: string) => {
+    try {
+      setBusyId(id);
+      setEditError(null);
+      const full = await exercisesApi.getExerciseById(id);
+      setEditing(full);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تحميل تفاصيل التمرين.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const saveEdit = async (andPublish: boolean) => {
+    if (!editing) return;
+    try {
+      setEditSaving(true);
+      setEditError(null);
+      await exercisesApi.updateExercise(editing.id, {
+        templateId: editing.templateId,
+        title: editing.title.trim(),
+        learningDifficulty:
+          editing.learningDifficulty ?? LearningDifficulty.Dyslexia,
+        skillArea: editing.skillArea ?? 'reading',
+        level: editing.level ?? SkillLevel.Easy,
+        questions: editing.questions,
+        audioText: editing.audioText ?? '',
+        privateNote: editing.privateNote ?? null,
+      });
+      if (andPublish && editing.status !== ExerciseStatus.Published) {
+        await exercisesApi.publishExercise(editing.id, {
+          audioSource: editing.audioFileId
+            ? AudioSource.Upload
+            : AudioSource.None,
+        });
+      }
+      setEditing(null);
+      await load(statusFilter);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'تعذر حفظ التعديلات.');
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -173,7 +227,18 @@ export function ExerciseLibrary() {
                   </p>
                 </div>
 
-                <div className="mt-4 flex items-center gap-2 border-t border-line pt-3">
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                  {item.status !== ExerciseStatus.Archived && (
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => void openEdit(item.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-50"
+                    >
+                      <PencilIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      تعديل
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={busyId === item.id}
@@ -206,6 +271,189 @@ export function ExerciseLibrary() {
                 </div>
               </article>
             ))}
+          </div>
+        )}
+
+        {editing && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          >
+            <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-card border border-line bg-surface p-6 shadow-xl">
+              <div className="flex items-center justify-between border-b border-line pb-3">
+                <h2 className="text-xl font-bold text-ink">تعديل التمرين</h2>
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="rounded-lg p-1.5 text-ink-soft hover:bg-cream"
+                  aria-label="إغلاق"
+                >
+                  <XIcon className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-4">
+                <div>
+                  <label className="mb-1 block text-sm font-bold text-ink">
+                    عنوان التمرين
+                  </label>
+                  <input
+                    type="text"
+                    value={editing.title}
+                    onChange={(e) =>
+                      setEditing({ ...editing, title: e.target.value })
+                    }
+                    className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-sm font-bold text-ink">
+                      مستوى الصعوبة
+                    </label>
+                    <select
+                      value={editing.level ?? SkillLevel.Easy}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          level: e.target.value as SkillLevel,
+                        })
+                      }
+                      className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink focus:border-primary focus:outline-none"
+                    >
+                      <option value={SkillLevel.Easy}>سهل</option>
+                      <option value={SkillLevel.Medium}>متوسط</option>
+                      <option value={SkillLevel.Hard}>صعب</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-bold text-ink">
+                      صعوبة التعلّم
+                    </label>
+                    <select
+                      value={
+                        editing.learningDifficulty ?? LearningDifficulty.Dyslexia
+                      }
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          learningDifficulty: e.target
+                            .value as LearningDifficulty,
+                        })
+                      }
+                      className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink focus:border-primary focus:outline-none"
+                    >
+                      <option value={LearningDifficulty.Dyslexia}>
+                        عسر القراءة (Dyslexia)
+                      </option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-sm font-bold text-ink">
+                    النص المسموع
+                  </label>
+                  <input
+                    type="text"
+                    value={editing.audioText ?? ''}
+                    onChange={(e) =>
+                      setEditing({ ...editing, audioText: e.target.value })
+                    }
+                    className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                {editing.questions[0] && (
+                  <div className="space-y-3 rounded-xl border border-line bg-cream/50 p-4">
+                    <div>
+                      <label className="mb-1 block text-sm font-bold text-ink">
+                        نص السؤال
+                      </label>
+                      <input
+                        type="text"
+                        value={editing.questions[0].question}
+                        onChange={(e) => {
+                          const next = [...editing.questions];
+                          next[0] = { ...next[0], question: e.target.value };
+                          setEditing({ ...editing, questions: next });
+                        }}
+                        className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink focus:border-primary focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-ink-soft">
+                        الخيارات (حددي الإجابة الصحيحة):
+                      </p>
+                      {editing.questions[0].options.map((opt, idx) => (
+                        <div key={opt.id} className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="edit-correct-opt"
+                            checked={
+                              editing.questions[0].correctOptionId === opt.id
+                            }
+                            onChange={() => {
+                              const next = [...editing.questions];
+                              next[0] = {
+                                ...next[0],
+                                correctOptionId: opt.id,
+                              };
+                              setEditing({ ...editing, questions: next });
+                            }}
+                            className="h-4 w-4 accent-primary"
+                          />
+                          <input
+                            type="text"
+                            value={opt.text}
+                            onChange={(e) => {
+                              const next = [...editing.questions];
+                              const opts = [...next[0].options];
+                              opts[idx] = { ...opts[idx], text: e.target.value };
+                              next[0] = { ...next[0], options: opts };
+                              setEditing({ ...editing, questions: next });
+                            }}
+                            className="h-9 flex-1 rounded-lg border border-line bg-white px-3 text-sm text-ink focus:border-primary focus:outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {editError && (
+                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-error">
+                    {editError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+                  <button
+                    type="button"
+                    disabled={editSaving}
+                    onClick={() => void saveEdit(false)}
+                    className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-bold text-ink hover:bg-cream disabled:opacity-50"
+                  >
+                    حفظ التعديلات
+                  </button>
+                  {editing.status !== ExerciseStatus.Published && (
+                    <button
+                      type="button"
+                      disabled={editSaving}
+                      onClick={() => void saveEdit(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-bold text-ink hover:opacity-90 disabled:opacity-50"
+                    >
+                      <SendIcon className="h-4 w-4" aria-hidden="true" />
+                      نشر التمرين
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </main>

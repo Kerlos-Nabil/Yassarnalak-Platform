@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   CheckCircle2Icon,
   FileTextIcon,
+  MapPinIcon,
+  PhoneIcon,
   StethoscopeIcon,
   UserRoundCheckIcon,
   XCircleIcon,
@@ -179,7 +181,7 @@ export function AdminProfessionalsSection({ onMutated }: AdminProfessionalsSecti
                   className="rounded-card border border-line bg-surface p-6 shadow-soft"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="flex items-start gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-light text-primary">
                         {isDoctor ? (
                           <StethoscopeIcon className="h-6 w-6" aria-hidden="true" />
@@ -187,7 +189,7 @@ export function AdminProfessionalsSection({ onMutated }: AdminProfessionalsSecti
                           <UserRoundCheckIcon className="h-6 w-6" aria-hidden="true" />
                         )}
                       </span>
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-xl font-bold text-ink">{pro.fullName}</h3>
                           <span className="rounded-full bg-cream px-3 py-0.5 text-xs font-bold text-ink-soft">
@@ -198,29 +200,99 @@ export function AdminProfessionalsSection({ onMutated }: AdminProfessionalsSecti
                           </span>
                         </div>
 
-                        <p className="mt-1 text-sm text-ink-soft" dir="ltr">
-                          {pro.email}
-                        </p>
-
-                        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-soft">
-                          <span>
-                            <strong className="text-ink">التخصص:</strong> {pro.specialty || 'غير محدد'}
-                          </span>
-                          {pro.licenseNo && (
-                            <span>
-                              <strong className="text-ink">رقم الترخيص:</strong> {pro.licenseNo}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
+                          <span dir="ltr">{pro.email}</span>
+                          {pro.phoneNumber && (
+                            <span className="inline-flex items-center gap-1">
+                              <PhoneIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                              <span dir="ltr">{pro.phoneNumber}</span>
                             </span>
                           )}
-                          {pro.workplace && (
-                            <span>
-                              <strong className="text-ink">جهة العمل:</strong> {pro.workplace}
+                          {(pro.area || pro.governorate) && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPinIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                              <span>{[pro.area, pro.governorate].filter(Boolean).join('، ')}</span>
                             </span>
                           )}
-                          <span>
-                            <strong className="text-ink">تاريخ التقديم:</strong>{' '}
-                            {longDate(pro.submittedAt.slice(0, 10))}
-                          </span>
                         </div>
+
+                        <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          <div className="rounded-2xl bg-cream px-3.5 py-2.5">
+                            <dt className="text-xs font-semibold text-ink-soft">التخصص</dt>
+                            <dd className="mt-0.5 text-sm font-bold text-ink">
+                              {pro.specialty || 'غير محدد'}
+                            </dd>
+                          </div>
+
+                          {pro.licenseNo && (
+                            <div className="rounded-2xl bg-cream px-3.5 py-2.5">
+                              <dt className="text-xs font-semibold text-ink-soft">
+                                {isDoctor ? 'رقم القيد بالنقابة' : 'رقم الترخيص'}
+                              </dt>
+                              <dd dir="ltr" className="mt-0.5 text-end text-sm font-bold text-ink">
+                                {pro.licenseNo}
+                              </dd>
+                            </div>
+                          )}
+
+                          {pro.experienceYears !== null && pro.experienceYears !== undefined && (
+                            <div className="rounded-2xl bg-cream px-3.5 py-2.5">
+                              <dt className="text-xs font-semibold text-ink-soft">سنوات الخبرة</dt>
+                              <dd className="mt-0.5 text-sm font-bold text-ink">
+                                {toArabicDigits(pro.experienceYears)} سنة
+                              </dd>
+                            </div>
+                          )}
+
+                          {isDoctor && pro.price !== null && pro.price !== undefined && (
+                            <div className="rounded-2xl bg-cream px-3.5 py-2.5">
+                              <dt className="text-xs font-semibold text-ink-soft">سعر الكشف</dt>
+                              <dd className="mt-0.5 text-sm font-bold text-ink">
+                                {toArabicDigits(pro.price)} ج.م
+                              </dd>
+                            </div>
+                          )}
+
+                          {(pro.clinicName || pro.workplace) && (
+                            <div className="rounded-2xl bg-cream px-3.5 py-2.5">
+                              <dt className="text-xs font-semibold text-ink-soft">
+                                {isDoctor ? 'العيادة / المركز' : 'جهة العمل'}
+                              </dt>
+                              <dd className="mt-0.5 text-sm font-bold text-ink">
+                                {pro.clinicName || pro.workplace}
+                              </dd>
+                            </div>
+                          )}
+
+                          <div className="rounded-2xl bg-cream px-3.5 py-2.5">
+                            <dt className="text-xs font-semibold text-ink-soft">تاريخ التقديم</dt>
+                            <dd className="mt-0.5 text-sm font-bold text-ink">
+                              {longDate(pro.submittedAt.slice(0, 10))}
+                            </dd>
+                          </div>
+
+                          {pro.clinicAddress && (
+                            <div className="rounded-2xl bg-cream px-3.5 py-2.5 sm:col-span-2 lg:col-span-3">
+                              <dt className="text-xs font-semibold text-ink-soft">عنوان العيادة</dt>
+                              <dd className="mt-0.5 text-sm font-bold text-ink">
+                                {pro.clinicAddress}
+                              </dd>
+                            </div>
+                          )}
+                        </dl>
+
+                        {pro.bio && (
+                          <div className="mt-3 rounded-2xl border border-line/60 bg-cream/60 px-4 py-3 text-sm">
+                            <p className="text-xs font-semibold text-ink-soft">النبذة التعريفية</p>
+                            <p className="mt-1 leading-relaxed text-ink">{pro.bio}</p>
+                          </div>
+                        )}
+
+                        {pro.rejectionReason && pro.status.toLowerCase() === 'rejected' && (
+                          <div className="mt-3 rounded-2xl bg-error-tint px-4 py-2.5 text-sm text-error">
+                            <strong>سبب الرفض:</strong> {pro.rejectionReason}
+                          </div>
+                        )}
 
                         {pro.documents.length > 0 && (
                           <ul className="mt-3 flex flex-wrap gap-2">

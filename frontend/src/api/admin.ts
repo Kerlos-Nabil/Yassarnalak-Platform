@@ -19,6 +19,15 @@ export interface ProfessionalSummary {
   specialty: string;
   licenseNo: string;
   workplace: string;
+  phoneNumber?: string | null;
+  governorate?: string | null;
+  area?: string | null;
+  clinicName?: string | null;
+  clinicAddress?: string | null;
+  experienceYears?: number | null;
+  price?: number | null;
+  bio?: string | null;
+  rejectionReason?: string | null;
   documents: ProfessionalDocument[];
   status: VerificationStatus | string;
   createdAt?: string | null;

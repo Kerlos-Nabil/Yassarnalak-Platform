@@ -83,13 +83,14 @@ public class BookingsController : ControllerBase
         return Ok(ApiResponse<BookingDto>.Ok(booking));
     }
 
-    // Cancel confirmed booking (Parent only)
+    // Cancel confirmed booking (Parent or assigned Doctor)
     [HttpPatch("{id}/cancel")]
-    [Authorize(Roles = "Parent")]
+    [Authorize(Roles = "Parent,Doctor")]
     public async Task<IActionResult> CancelBooking(string id, CancellationToken ct)
     {
-        var parentId = RequireUserId();
-        var updated = await _bookingService.CancelBookingAsync(parentId, id, ct);
+        var userId = RequireUserId();
+        var role = User.FindFirstValue(ClaimTypes.Role);
+        var updated = await _bookingService.CancelBookingAsync(userId, role, id, ct);
         return Ok(ApiResponse<BookingDto>.Ok(updated, "Booking cancelled successfully."));
     }
 

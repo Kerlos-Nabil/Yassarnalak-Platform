@@ -169,6 +169,52 @@ public class BookingService : IBookingService
         string bookingId,
         CancellationToken ct = default)
     {
+        var (isParent, isDoctor) = await AuthorizeParticipantAsync(userId, role, ct);
+
+        var booking = await _bookings.GetDetailDtoByIdAsync(bookingId, ct)
+            ?? throw new NotFoundException("Booking not found.");
+
+        if ((isParent && booking.ParentId != userId) || (isDoctor && booking.DoctorId != userId))
+        {
+            throw new ForbiddenException("You do not have access to this booking.");
+        }
+
+        return booking;
+    }
+
+    public async Task<BookingDto> CancelBookingAsync(
+        string userId,
+        string? role,
+        string bookingId,
+        CancellationToken ct = default)
+    {
+        var (isParent, isDoctor) = await AuthorizeParticipantAsync(userId, role, ct);
+
+        var booking = await _bookings.GetByIdWithDetailsAsync(bookingId, ct)
+            ?? throw new NotFoundException("Booking not found.");
+
+        if (isParent && booking.ParentId != userId)
+        {
+            throw new ForbiddenException("You can only cancel your own bookings.");
+        }
+
+        if (isDoctor && booking.DoctorId != userId)
+        {
+            throw new ForbiddenException("You can only cancel bookings assigned to you.");
+        }
+
+        booking.Cancel(DateTimeOffset.UtcNow);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return MapToDto(booking);
+    }
+
+    private async Task<(bool IsParent, bool IsDoctor)> AuthorizeParticipantAsync(
+        string userId,
+        string? role,
+        CancellationToken ct)
+    {
         var isParent = string.Equals(role, "Parent", StringComparison.OrdinalIgnoreCase);
         var isDoctor = string.Equals(role, "Doctor", StringComparison.OrdinalIgnoreCase);
 
@@ -185,37 +231,7 @@ public class BookingService : IBookingService
             throw new ForbiddenException("You are not authorized to access bookings.");
         }
 
-        var booking = await _bookings.GetDetailDtoByIdAsync(bookingId, ct)
-            ?? throw new NotFoundException("Booking not found.");
-
-        if ((isParent && booking.ParentId != userId) || (isDoctor && booking.DoctorId != userId))
-        {
-            throw new ForbiddenException("You do not have access to this booking.");
-        }
-
-        return booking;
-    }
-
-    public async Task<BookingDto> CancelBookingAsync(
-        string parentUserId,
-        string bookingId,
-        CancellationToken ct = default)
-    {
-        var parent = await RequireActiveParentAsync(parentUserId, ct);
-
-        var booking = await _bookings.GetByIdWithDetailsAsync(bookingId, ct)
-            ?? throw new NotFoundException("Booking not found.");
-
-        if (booking.ParentId != parent.Id)
-        {
-            throw new ForbiddenException("You can only cancel your own bookings.");
-        }
-
-        booking.Cancel(DateTimeOffset.UtcNow);
-
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return MapToDto(booking);
+        return (isParent, isDoctor);
     }
 
     public async Task<BookingDto> MarkExaminedAsync(

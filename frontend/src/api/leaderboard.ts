@@ -18,16 +18,44 @@ export interface LeaderboardResponse {
   totalRankedChildren: number;
 }
 
-export type AssignmentStatus = 'pending' | 'completed';
+export type AssignmentStatus = 'assigned' | 'completed';
 
 export interface ChildAssignmentItem {
   assignmentId: string;
   exerciseId: string;
   title: string;
+  skillArea?: string | null;
+  level?: 'easy' | 'medium' | 'hard' | string | null;
+  questionCount?: number;
   status: AssignmentStatus;
   assignedAt: string;
   completedAt: string | null;
   isCorrect: boolean | null;
+}
+
+export interface AssignmentQuestionOption {
+  id: string;
+  text: string;
+}
+
+export interface AssignmentQuestion {
+  question: string;
+  options: AssignmentQuestionOption[];
+  correctOptionId?: string | null;
+}
+
+export interface ChildAssignmentDetail {
+  assignmentId: string;
+  exerciseId: string;
+  childId: string;
+  title: string;
+  skillArea?: string | null;
+  level?: 'easy' | 'medium' | 'hard' | string | null;
+  status: AssignmentStatus;
+  assignedAt: string;
+  completedAt: string | null;
+  audioText?: string | null;
+  questions: AssignmentQuestion[];
 }
 
 export interface AssignmentCreatedItem {
@@ -66,6 +94,12 @@ export const assignmentsApi = {
     const qs = params.toString();
     return apiRequest<ChildAssignmentItem[]>(
       `/api/children/${encodeURIComponent(childId)}/assignments${qs ? `?${qs}` : ''}`
+    );
+  },
+
+  getDetail(assignmentId: string): Promise<ChildAssignmentDetail> {
+    return apiRequest<ChildAssignmentDetail>(
+      `/api/assignments/${encodeURIComponent(assignmentId)}`
     );
   },
 

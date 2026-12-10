@@ -9,9 +9,17 @@ interface ExerciseHeaderProps {
   current: number;
   total: number;
   progress: number;
+  title?: string;
+  exitTo?: string;
 }
 
-export function ExerciseHeader({ current, total, progress }: ExerciseHeaderProps) {
+export function ExerciseHeader({
+  current,
+  total,
+  progress,
+  title,
+  exitTo = '/',
+}: ExerciseHeaderProps) {
   const percent = Math.round(progress * 100);
 
   return (
@@ -23,7 +31,7 @@ export function ExerciseHeader({ current, total, progress }: ExerciseHeaderProps
       
       <div className="flex-1">
         <div className="flex items-center justify-between text-sm font-semibold text-ink-soft">
-          <span>هيّا نتعلّم مع {mascotName}</span>
+          <span>{title || `هيّا نتعلّم مع ${mascotName}`}</span>
           <span>
             {toArabicDigits(current)} من {toArabicDigits(total)}
           </span>
@@ -45,7 +53,7 @@ export function ExerciseHeader({ current, total, progress }: ExerciseHeaderProps
         </div>
       </div>
       <Link
-        to="/"
+        to={exitTo}
         className="flex min-h-[48px] shrink-0 items-center gap-2 rounded-full border border-line bg-white px-4 font-semibold text-ink transition-colors duration-200 hover:bg-primary-light">
         
         <XIcon className="h-5 w-5" aria-hidden="true" />

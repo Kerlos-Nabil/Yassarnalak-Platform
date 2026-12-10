@@ -1,5 +1,6 @@
 export interface ExerciseQuestion {
   id: string;
+  prompt?: string;
   spokenWord: string;
   options: string[];
   correctIndex: number;

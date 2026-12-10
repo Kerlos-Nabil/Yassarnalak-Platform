@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using Yassarnalak.Application.DTOs;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
@@ -32,27 +33,35 @@ public class ChildService : IChildService
 
         ValidateNameAndBirthDate(dto.Name, dto.BirthDate);
 
-        if (string.IsNullOrWhiteSpace(dto.Username))
-            throw new ArgumentException("Username is required.");
+        var email = string.IsNullOrWhiteSpace(dto.Email) ? null : dto.Email.Trim();
+        if (email is not null && !IsValidEmail(email))
+            throw new DomainValidationException("Please provide a valid email address for the child.");
+
+        var username = string.IsNullOrWhiteSpace(dto.Username) ? email : dto.Username.Trim();
+        if (string.IsNullOrWhiteSpace(username))
+            throw new DomainValidationException("Username or email is required.");
 
         var gender = dto.Gender?.Trim().ToLowerInvariant();
         if (gender is not ("male" or "female"))
-            throw new ArgumentException("Gender must be 'male' or 'female'.");
+            throw new DomainValidationException("Gender must be 'male' or 'female'.");
 
-        if (!IsValidPin(dto.Pin))
-            throw new ArgumentException("PIN must be 4 to 6 digits.");
+        if (!IsValidChildSecret(dto.Pin))
+            throw new DomainValidationException("Password/PIN must be between 4 and 50 characters with no spaces.");
 
         var parentExists = await _children.ParentExistsAsync(parentId, cancellationToken);
         if (!parentExists)
             throw new KeyNotFoundException("Parent not found.");
 
-        var username = dto.Username.Trim();
+        if (email is not null && await _identityService.FindByEmailAsync(email, cancellationToken) is not null)
+            throw new ConflictException("Email is already taken.");
+
         if (await _identityService.FindByNameAsync(username, cancellationToken) is not null)
             throw new ConflictException("Username is already taken.");
 
         var child = new Child
         {
             UserName = username,
+            Email = email,
             FullName = dto.Name.Trim(),
             BirthDate = dto.BirthDate,
             Gender = gender,
@@ -61,8 +70,7 @@ public class ChildService : IChildService
             IsActive = true
         };
 
-        // The PIN is the child's password. We hash it directly because
-        // Identity's password rules (min 6 chars) are meant for parents.
+        // Hash the child's password/PIN directly so parents can choose either a 4+ digit PIN or a full password.
         child.PasswordHash = _identityService.HashPassword(child, dto.Pin);
 
         await _identityService.CreateUserWithRoleAsync(child, password: null, "Child", cancellationToken);
@@ -136,8 +144,8 @@ public class ChildService : IChildService
     {
         var parentId = GetCurrentParentId();
 
-        if (!IsValidPin(dto.Pin))
-            throw new ArgumentException("PIN must be 4 to 6 digits.");
+        if (!IsValidChildSecret(dto.Pin))
+            throw new DomainValidationException("Password/PIN must be between 4 and 50 characters with no spaces.");
 
         var child = await GetOwnedChildAsync(id, parentId, cancellationToken);
 
@@ -169,10 +177,15 @@ public class ChildService : IChildService
             throw new ArgumentException("Birth date cannot be in the future.");
     }
 
-    private static bool IsValidPin(string? pin) =>
-        !string.IsNullOrEmpty(pin)
-        && pin.Length is >= 4 and <= 6
-        && pin.All(c => c is >= '0' and <= '9');
+    private static bool IsValidChildSecret(string? secret) =>
+        !string.IsNullOrEmpty(secret)
+        && secret.Length is >= 4 and <= 50
+        && !secret.Any(char.IsWhiteSpace);
+
+    private static bool IsValidEmail(string email) =>
+        MailAddress.TryCreate(email, out var addr)
+        && string.Equals(addr.Address, email, StringComparison.OrdinalIgnoreCase)
+        && email.Contains('.');
 
     private static ChildDto ToDto(Child child) => new()
     {
@@ -183,6 +196,7 @@ public class ChildService : IChildService
         Gender = child.Gender,
         LearningDifficulty = child.LearningDifficulty,
         IsActive = child.IsActive,
+        Email = child.Email,
         Username = child.UserName ?? string.Empty,
         Avatar = child.Avatar,
         Points = child.Points,

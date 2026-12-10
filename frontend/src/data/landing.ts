@@ -115,34 +115,21 @@ export const loopSteps: IconTextItem[] = [
 
 
 export const footerGroups: FooterGroup[] = [
-{
-  title: 'المنصة',
-  links: [
-  { label: 'الأدلة', href: '#difficulties' },
-  { label: 'الأطباء والأخصائيون', href: '#specialists' },
-  { label: 'محاكي الدسلكسيا', href: '#features' }]
-
-},
-{
-  title: 'للأخصائيين',
-  links: [
-  { label: 'لوحة الأخصائي', to: '/dashboard' },
-  { label: 'استوديو التمارين', to: '/studio' },
-  { label: 'انضم كأخصائي', href: '#specialists' }]
-
-},
-{
-  title: 'جرّب',
-  links: [
-  { label: 'تمرين تجريبي للطفل', to: '/exercise' },
-  { label: 'كيف تعمل المنصة', href: '#journey' }]
-
-},
-{
-  title: 'عن يَسَّرْنَالَك',
-  links: [
-  { label: 'من نحن', href: '#' },
-  { label: 'سياسة الخصوصية', href: '#' },
-  { label: 'تواصل معنا', href: '#' }]
-
-}];
+  {
+    title: 'المنصة',
+    links: [
+      { label: 'الأطباء المعتمدون', to: '/doctors' },
+      { label: 'دليل عُسر القراءة', to: '/dyslexia' },
+      { label: 'تمرين تجريبي للطفل', to: '/exercise' },
+      { label: 'كيف تعمل المنصة', to: '/#journey' },
+    ],
+  },
+  {
+    title: 'عن يَسَّرْنَالَك',
+    links: [
+      { label: 'من نحن', to: '/about' },
+      { label: 'سياسة الخصوصية', to: '/privacy' },
+      { label: 'تواصل معنا', to: '/contact' },
+    ],
+  },
+];

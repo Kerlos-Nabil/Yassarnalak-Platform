@@ -149,9 +149,9 @@ export function SpecialistEvaluations() {
                     صعوبة التعلّم
                   </p>
                   <p className="mt-1 text-base font-bold text-ink">
-                    {selectedChild.learningDifficulty === 'dyslexia'
-                      ? 'عسر القراءة'
-                      : selectedChild.learningDifficulty}
+                    {selectedChild.learningDifficulty === 'unknown'
+                      ? 'غير محدد'
+                      : 'عسر القراءة'}
                   </p>
                 </div>
                 <div>

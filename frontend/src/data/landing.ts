@@ -1,11 +1,8 @@
 import {
   BookOpenIcon,
-  BrainIcon,
-  CalculatorIcon,
   ClipboardListIcon,
   HeadphonesIcon,
   LightbulbIcon,
-  PenLineIcon,
   SlidersHorizontalIcon,
   TrendingUpIcon,
   UserCheckIcon } from
@@ -51,24 +48,6 @@ export const difficulties: DifficultyItem[] = [
   description: 'صعوبة في ربط الحروف بأصواتها وقراءة الكلمات بطلاقة، رغم ذكاء الطفل الطبيعي.',
   icon: BookOpenIcon,
   href: '#difficulties'
-},
-{
-  title: 'عُسر الكتابة',
-  description: 'صعوبة في تشكيل الحروف وتنظيم الكتابة والإملاء، وقد تظهر في خطٍّ غير مقروء.',
-  icon: PenLineIcon,
-  href: '#difficulties'
-},
-{
-  title: 'عُسر الحساب',
-  description: 'صعوبة في فهم الأرقام والعمليات الحسابية وتذكّر الحقائق الرياضية البسيطة.',
-  icon: CalculatorIcon,
-  href: '#difficulties'
-},
-{
-  title: 'صعوبات الانتباه والمعالجة',
-  description: 'صعوبة في التركيز أو في معالجة ما يسمعه الطفل ويراه بالسرعة المتوقّعة.',
-  icon: BrainIcon,
-  href: '#difficulties'
 }];
 
 
@@ -91,7 +70,7 @@ export const specialists: Specialist[] = [
   id: 'd-karim',
    name: 'د. كريم عبد الله', specialty: 'أخصائي نفسي',
   experience: '٩ سنوات خبرة',
-  focus: 'عُسر الكتابة والحساب',
+  focus: 'عُسر القراءة والتهجئة',
   avatar: "/8ce6438c-7f1f-4c65-bcbb-818f1dc4c8de.jpg"
 
 },
@@ -99,7 +78,7 @@ export const specialists: Specialist[] = [
   id: 'd-noha',
     name: 'د. نهى فؤاد', specialty: 'أخصائي صعوبات تعلم',
   experience: '١٥ سنة خبرة',
-  focus: 'الانتباه والمعالجة',
+  focus: 'الوعي الصوتي والقراءة',
   avatar: "/ff4e7bfb-0075-4a2d-b723-8709987cea2a.jpg"
 
 }

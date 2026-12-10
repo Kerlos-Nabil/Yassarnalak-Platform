@@ -2,9 +2,6 @@ export type QuestionStatus = 'pending' | 'answered' | 'published';
 
 export type CommunityCategoryKey =
   | 'dyslexia'
-  | 'dysgraphia'
-  | 'dyscalculia'
-  | 'attention'
   | 'general';
 
 export interface PagedResult<T> {

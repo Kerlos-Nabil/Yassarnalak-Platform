@@ -44,9 +44,14 @@ export function Communities() {
     };
   }, []);
 
+  const allowedKeys = new Set(communityCategories.map((c) => c.key.toLowerCase()));
+  const filteredCommunities = communities.filter((c) =>
+    allowedKeys.has(c.key.toLowerCase())
+  );
+
   const items =
-    communities.length > 0
-      ? communities
+    filteredCommunities.length > 0
+      ? filteredCommunities
       : communityCategories.map((c) => ({
           key: c.key,
           label: c.label,
@@ -62,7 +67,7 @@ export function Communities() {
           <div>
             <h1 className="text-4xl font-bold text-ink">مجتمع يَسَّرْنَالَك</h1>
             <p className="mt-1 max-w-[640px] text-ink-soft">
-              أسئلة أهالي حقيقية وإجابات موثّقة من أخصائيي المنصة، منظمة حسب كل صعوبة مع حماية كاملة لخصوصية الأسرة.
+              أسئلة أهالي حقيقية وإجابات موثّقة من أخصائيي المنصة حول عُسر القراءة والاستشارات العامة، مع حماية كاملة لخصوصية الأسرة.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">

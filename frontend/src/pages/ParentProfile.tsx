@@ -47,7 +47,7 @@ import {
 } from '../api/leaderboard';
 import { ApiError } from '../api/client';
 import type { BookingItem } from '../types/booking';
-import { conditionLabel, conditions, severityLabels } from '../data/conditions';
+import { conditionLabel, severityLabels } from '../data/conditions';
 import { usePlatform } from '../store/platform';
 import { longDate } from '../utils/dates';
 import { toArabicDigits } from '../utils/numbers';
@@ -57,9 +57,6 @@ const card = 'rounded-card border border-line bg-surface p-6 shadow-soft';
 const difficultyLabels: Record<LearningDifficulty, string> = {
   unknown: 'غير محدد',
   dyslexia: 'عسر القراءة',
-  dysgraphia: 'عسر الكتابة',
-  dyscalculia: 'عسر الحساب',
-  attention: 'صعوبات الانتباه',
 };
 
 const genderLabels: Record<string, string> = {
@@ -455,7 +452,8 @@ export function ParentProfile() {
     setEditForm({
       name: child.name,
       birthDate: child.birthDate.slice(0, 10),
-      learningDifficulty: child.learningDifficulty,
+      learningDifficulty:
+        child.learningDifficulty === 'dyslexia' ? 'dyslexia' : 'unknown',
       avatar: child.avatar ?? '',
     });
 
@@ -1369,9 +1367,7 @@ export function ParentProfile() {
             ) : (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-ink-soft">
-                  لكل صعوبة مجتمع خاص. بعد تأكيد التشخيص بتنضم لمجتمع طفلك،
-                  وتقدر تقرا المجتمعات كلها من دلوقتي (
-                  {conditions.map((condition) => condition.label).join('، ')}).
+                  تقدر تتابع وتشارك في مجتمع عُسر القراءة والاستشارات العامة مع أهالي وأخصائيين موثّقين.
                 </p>
 
                 <Button to="/community" variant="secondary">

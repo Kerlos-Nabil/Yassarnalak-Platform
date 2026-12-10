@@ -80,10 +80,7 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
 const seedPosts = (): Post[] => [
 { id: 'p1', community: 'dyslexia', authorId: 'seed', authorName: 'ولي أمر', authorRole: 'parent', anonymous: false, sample: true, text: 'ابني عنده 8 سنين وبيخلط بين ب وت وث. بدأنا نقرا 10 دقايق كل يوم بصوت عالي وبنلعب لعبة تلوين الحروف. حد جرّب حاجة شبهها؟', createdAt: ago(2 * day), likes: [], comments: [{ id: 'c1', authorId: 'seed', authorName: 'ولي أمر', authorRole: 'parent', text: 'جربنا القراءة بإصبع بيتحرك تحت السطر وفرق معانا كتير.', createdAt: ago(day) }] },
-{ id: 'p2', community: 'dyslexia', authorId: 'seed', authorName: 'ولي أمر', authorRole: 'parent', anonymous: true, sample: true, text: 'المدرسة طلبت تقرير رسمي عشان يدّوا بنتي وقت زيادة في الامتحان. الدكتور كتبلنا توصيات وده ساعدنا جدًا.', createdAt: ago(5 * day), likes: [], comments: [] },
-{ id: 'p3', community: 'dysgraphia', authorId: 'seed', authorName: 'ولي أمر', authorRole: 'parent', anonymous: false, sample: true, text: 'خط ابني صعب يتقرأ وبيتعب بسرعة وهو بيكتب. حد استخدم مسكة قلم مخصوصة؟', createdAt: ago(3 * day), likes: [], comments: [] },
-{ id: 'p4', community: 'dyscalculia', authorId: 'seed', authorName: 'ولي أمر', authorRole: 'parent', anonymous: false, sample: true, text: 'بنذاكر جدول الضرب بالأغاني والألوان بدل الحفظ. النتيجة أحسن من الورقة والقلم.', createdAt: ago(4 * day), likes: [], comments: [] },
-{ id: 'p5', community: 'attention', authorId: 'seed', authorName: 'ولي أمر', authorRole: 'parent', anonymous: false, sample: true, text: 'قسمنا المذاكرة لفترات 15 دقيقة بينها استراحة قصيرة، وبقى تركيزه أفضل بكتير.', createdAt: ago(day), likes: [], comments: [] }];
+{ id: 'p2', community: 'dyslexia', authorId: 'seed', authorName: 'ولي أمر', authorRole: 'parent', anonymous: true, sample: true, text: 'المدرسة طلبت تقرير رسمي عشان يدّوا بنتي وقت زيادة في الامتحان. الدكتور كتبلنا توصيات وده ساعدنا جدًا.', createdAt: ago(5 * day), likes: [], comments: [] }];
 
 
 function load(): DataState {

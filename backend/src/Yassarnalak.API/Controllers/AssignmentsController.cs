@@ -61,6 +61,21 @@ public class AssignmentsController : ControllerBase
         return Ok(ApiResponse<List<ChildAssignmentDto>>.Ok(assignments));
     }
 
+    [HttpGet("assignments/{assignmentId:guid}")]
+    [Authorize(Roles = "Parent,Specialist,Doctor,Child")]
+    public async Task<IActionResult> GetDetail(
+        Guid assignmentId,
+        CancellationToken ct)
+    {
+        var detail = await _assignmentService.GetDetailAsync(
+            CurrentUserId,
+            CurrentRole,
+            assignmentId,
+            ct);
+
+        return Ok(ApiResponse<ChildAssignmentDetailDto>.Ok(detail));
+    }
+
     [HttpPost("assignments/{assignmentId:guid}/submit")]
     [Authorize(Roles = "Child,Parent")]
     public async Task<IActionResult> Submit(

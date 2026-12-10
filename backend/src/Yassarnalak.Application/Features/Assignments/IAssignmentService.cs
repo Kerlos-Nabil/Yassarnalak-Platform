@@ -20,6 +20,12 @@ public interface IAssignmentService
         AssignmentStatus? status,
         CancellationToken ct = default);
 
+    Task<ChildAssignmentDetailDto> GetDetailAsync(
+        string userId,
+        string role,
+        Guid assignmentId,
+        CancellationToken ct = default);
+
     Task<SubmitAssignmentResultDto> SubmitAsync(
         string userId,
         string role,

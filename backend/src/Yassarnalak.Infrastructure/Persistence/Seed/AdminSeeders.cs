@@ -1,66 +1,90 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
+using Yassarnalak.Domain.Enums;
 
 namespace Yassarnalak.Infrastructure.Persistence.Seed;
 
 public static class AdminSeeder
 {
-    public static async Task SeedAdminAsync(IServiceProvider serviceProvider)
-    {
-        using var scope = serviceProvider.CreateScope();
-        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(AdminSeeder));
+    private const string AdminRole = "Admin";
 
-        const string adminRole = "Admin";
+    /// <summary>
+    /// Ensures the configured admin user exists (when <c>AdminSeed:*</c> is provided) and returns
+    /// an active admin user ID if one is present in the database, preventing duplicate admin creation.
+    /// </summary>
+    public static async Task<string?> SeedAdminAsync(
+        IIdentityService identity,
+        RoleManager<IdentityRole> roleManager,
+        UserManager<ApplicationUser> userManager,
+        IConfiguration configuration,
+        ILogger logger,
+        CancellationToken ct = default)
+    {
         var adminEmail = configuration["AdminSeed:Email"];
         var adminPassword = configuration["AdminSeed:Password"];
         var adminFullName = configuration["AdminSeed:FullName"];
 
-        if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
+        if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
         {
-            logger.LogInformation("Skipping admin user seeding because AdminSeed:Email or AdminSeed:Password is not configured.");
-            return;
-        }
-
-        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-
-        if (!await roleManager.RoleExistsAsync(adminRole))
-        {
-            EnsureSuccess(await roleManager.CreateAsync(new IdentityRole(adminRole)), "create Admin role");
-        }
-
-        var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
-        if (existingAdmin is null)
-        {
-            var adminUser = new ApplicationUser
+            var existingConfigured = await identity.FindByEmailAsync(adminEmail, ct);
+            if (existingConfigured is null)
             {
-                UserName = adminEmail,
-                Email = adminEmail,
-                FullName = string.IsNullOrWhiteSpace(adminFullName) ? "System Admin" : adminFullName.Trim(),
-                EmailConfirmed = true
-            };
+                var adminUser = new ApplicationUser
+                {
+                    UserName = adminEmail,
+                    Email = adminEmail,
+                    FullName = string.IsNullOrWhiteSpace(adminFullName) ? "System Admin" : adminFullName.Trim(),
+                    EmailConfirmed = true,
+                    IsActive = true,
+                    Status = UserStatus.Active
+                };
 
-            EnsureSuccess(await userManager.CreateAsync(adminUser, adminPassword), "create seeded admin user");
-            EnsureSuccess(await userManager.AddToRoleAsync(adminUser, adminRole), "assign Admin role to seeded user");
+                await identity.CreateUserWithRoleAsync(adminUser, adminPassword, AdminRole, ct);
+                return adminUser.Id;
+            }
+
+            if (!await userManager.IsInRoleAsync(existingConfigured, AdminRole))
+            {
+                if (!await roleManager.RoleExistsAsync(AdminRole))
+                {
+                    await EnsureIdentityRoleAsync(roleManager, AdminRole);
+                }
+
+                var addRoleResult = await userManager.AddToRoleAsync(existingConfigured, AdminRole);
+                if (!addRoleResult.Succeeded)
+                {
+                    var errors = string.Join("; ", addRoleResult.Errors.Select(e => e.Description));
+                    throw new InvalidOperationException($"Failed to assign Admin role to existing user: {errors}");
+                }
+            }
+
+            return existingConfigured.Id;
         }
-        else if (!await userManager.IsInRoleAsync(existingAdmin, adminRole))
+
+        logger.LogInformation("AdminSeed:Email or AdminSeed:Password is not configured; checking for an existing admin.");
+
+        if (await roleManager.RoleExistsAsync(AdminRole))
         {
-            EnsureSuccess(await userManager.AddToRoleAsync(existingAdmin, adminRole), "assign Admin role to existing user");
+            var existingAdmins = await userManager.GetUsersInRoleAsync(AdminRole);
+            if (existingAdmins.Count > 0)
+            {
+                return existingAdmins[0].Id;
+            }
         }
+
+        return null;
     }
 
-    private static void EnsureSuccess(IdentityResult result, string operation)
+    private static async Task EnsureIdentityRoleAsync(RoleManager<IdentityRole> roleManager, string roleName)
     {
-        if (result.Succeeded)
+        var result = await roleManager.CreateAsync(new IdentityRole(roleName));
+        if (!result.Succeeded)
         {
-            return;
+            var errors = string.Join("; ", result.Errors.Select(e => e.Description));
+            throw new InvalidOperationException($"Failed to create role '{roleName}': {errors}");
         }
-
-        var errors = string.Join("; ", result.Errors.Select(e => e.Description));
-        throw new InvalidOperationException($"Failed to {operation}: {errors}");
     }
 }

@@ -36,7 +36,7 @@ public class AssignmentRepository : IAssignmentRepository
     public void AddRange(IEnumerable<Assignment> assignments) =>
         _context.Assignments.AddRange(assignments);
 
-    public Task<List<ChildAssignmentDto>> GetForChildAsync(
+    public async Task<List<ChildAssignmentDto>> GetForChildAsync(
         string childId,
         AssignmentStatus? status,
         CancellationToken cancellationToken = default)
@@ -50,25 +50,51 @@ public class AssignmentRepository : IAssignmentRepository
             query = query.Where(a => a.Status == status.Value);
         }
 
-        return query
+        var rows = await query
             .OrderByDescending(a => a.AssignedAt)
             .ThenByDescending(a => a.Id)
-            .Select(a => new ChildAssignmentDto
+            .Select(a => new
             {
-                AssignmentId = a.Id,
-                ExerciseId = a.ExerciseId,
-                Title = a.Exercise.Title,
-                Status = a.Status,
-                AssignedAt = a.AssignedAt,
-                CompletedAt = a.CompletedAt,
-                IsCorrect = null
+                a.Id,
+                a.ExerciseId,
+                a.Exercise.Title,
+                a.Exercise.SkillArea,
+                a.Exercise.Level,
+                a.Exercise.Questions,
+                a.Status,
+                a.AssignedAt,
+                a.CompletedAt
             })
             .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(x => new ChildAssignmentDto
+            {
+                AssignmentId = x.Id,
+                ExerciseId = x.ExerciseId,
+                Title = x.Title,
+                SkillArea = x.SkillArea,
+                Level = x.Level,
+                QuestionCount = x.Questions.Count,
+                Status = x.Status,
+                AssignedAt = x.AssignedAt,
+                CompletedAt = x.CompletedAt,
+                IsCorrect = null
+            })
+            .ToList();
     }
 
     public Task<Assignment?> GetByIdTrackedAsync(
         Guid assignmentId,
         CancellationToken cancellationToken = default) =>
         _context.Assignments
+            .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
+
+    public Task<Assignment?> GetDetailByIdAsync(
+        Guid assignmentId,
+        CancellationToken cancellationToken = default) =>
+        _context.Assignments
+            .AsNoTracking()
+            .Include(a => a.Exercise)
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
 }

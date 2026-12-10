@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Yassarnalak.Domain.Enums;
@@ -20,6 +20,8 @@ namespace Yassarnalak.Application.DTOs
         public LearningDifficulty LearningDifficulty { get; set; }
 
         public bool IsActive { get; set; }
+
+        public string? Email { get; set; }
 
         public string Username { get; set; } = null!;
 

@@ -68,6 +68,9 @@ public class UpdateDoctorScheduleRequestDto
     [Range(0, 100000, ErrorMessage = "Price must be between 0 and 100000.")]
     public decimal Price { get; set; }
 
+    [Range(0, 80, ErrorMessage = "ExperienceYears must be between 0 and 80.")]
+    public short? ExperienceYears { get; set; }
+
     [MaxLength(150)]
     public string? ClinicName { get; set; }
 

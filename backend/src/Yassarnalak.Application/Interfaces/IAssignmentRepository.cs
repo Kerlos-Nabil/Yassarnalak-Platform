@@ -21,4 +21,8 @@ public interface IAssignmentRepository
     Task<Assignment?> GetByIdTrackedAsync(
         Guid assignmentId,
         CancellationToken cancellationToken = default);
+
+    Task<Assignment?> GetDetailByIdAsync(
+        Guid assignmentId,
+        CancellationToken cancellationToken = default);
 }

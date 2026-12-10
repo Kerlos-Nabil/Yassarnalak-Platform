@@ -37,7 +37,8 @@ public interface IBookingService
         CancellationToken ct = default);
 
     Task<BookingDto> CancelBookingAsync(
-        string parentUserId,
+        string userId,
+        string? role,
         string bookingId,
         CancellationToken ct = default);
 

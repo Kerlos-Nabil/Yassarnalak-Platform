@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Yassarnalak.Application.Common.Models;
@@ -8,7 +9,7 @@ namespace Yassarnalak.API.Controllers;
 
 [ApiController]
 [Route("api/children")]
-[Authorize(Roles = "Parent")]
+[Authorize]
 public class ChildrenController : ControllerBase
 {
     private readonly IChildService _childService;
@@ -20,6 +21,7 @@ public class ChildrenController : ControllerBase
 
     // #8 Add child
     [HttpPost]
+    [Authorize(Roles = "Parent")]
     public async Task<IActionResult> AddChild([FromBody] CreateChildDto dto, CancellationToken cancellationToken = default)
     {
         var child = await _childService.CreateChildAsync(dto, cancellationToken);
@@ -28,14 +30,27 @@ public class ChildrenController : ControllerBase
 
     // #9 List my children
     [HttpGet]
+    [Authorize(Roles = "Parent")]
     public async Task<IActionResult> GetMyChildren(CancellationToken cancellationToken = default)
     {
         var children = await _childService.GetMyChildrenAsync(cancellationToken);
         return Ok(ApiResponse<List<ChildDto>>.Ok(children));
     }
 
+    // List active children for Specialist / Doctor assignment
+    [HttpGet("managed")]
+    [Authorize(Roles = "Specialist,Doctor")]
+    public async Task<IActionResult> GetManagedChildren(CancellationToken cancellationToken = default)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? throw new UnauthorizedAccessException("Invalid user identifier in token.");
+        var children = await _childService.GetManagedChildrenAsync(userId, cancellationToken);
+        return Ok(ApiResponse<List<ChildDto>>.Ok(children));
+    }
+
     // #10 Child details
     [HttpGet("{id}")]
+    [Authorize(Roles = "Parent")]
     public async Task<IActionResult> GetChild(string id, CancellationToken cancellationToken = default)
     {
         var child = await _childService.GetChildAsync(id, cancellationToken);

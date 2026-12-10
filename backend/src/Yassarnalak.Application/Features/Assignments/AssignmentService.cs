@@ -1,5 +1,6 @@
 using Yassarnalak.Application.Common;
 using Yassarnalak.Application.Features.Assignments.DTOs;
+using Yassarnalak.Application.Features.Exercises;
 using Yassarnalak.Application.Interfaces;
 using Yassarnalak.Domain.Entities;
 using Yassarnalak.Domain.Enums;
@@ -104,6 +105,33 @@ public class AssignmentService : IAssignmentService
         await EnsureCanReadChildAsync(userId, role, childId, ct);
 
         return await _assignments.GetForChildAsync(childId, status, ct);
+    }
+
+    public async Task<ChildAssignmentDetailDto> GetDetailAsync(
+        string userId,
+        string role,
+        Guid assignmentId,
+        CancellationToken ct = default)
+    {
+        var assignment = await _assignments.GetDetailByIdAsync(assignmentId, ct)
+            ?? throw new NotFoundException("Assignment not found.");
+
+        await EnsureCanReadChildAsync(userId, role, assignment.ChildId, ct);
+
+        return new ChildAssignmentDetailDto
+        {
+            AssignmentId = assignment.Id,
+            ExerciseId = assignment.ExerciseId,
+            ChildId = assignment.ChildId,
+            Title = assignment.Exercise.Title,
+            SkillArea = assignment.Exercise.SkillArea,
+            Level = assignment.Exercise.Level,
+            Status = assignment.Status,
+            AssignedAt = assignment.AssignedAt,
+            CompletedAt = assignment.CompletedAt,
+            AudioText = assignment.Exercise.AudioText,
+            Questions = assignment.Exercise.Questions.Select(q => q.ToDto()).ToList()
+        };
     }
 
     public async Task<SubmitAssignmentResultDto> SubmitAsync(

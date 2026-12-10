@@ -142,4 +142,12 @@ public class ExercisesController : ControllerBase
 
         return Ok(ApiResponse<ExerciseDto>.Ok(exercise));
     }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await _exerciseService.DeleteAsync(CurrentUserId, id, ct);
+
+        return Ok(ApiResponse<object>.Ok(new { deleted = true }));
+    }
 }

@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 
 export type CaseStatus = 'progressing' | 'needs-attention' | 'inactive' | 'new';
 
-export type DifficultyKey = 'dyslexia' | 'dysgraphia' | 'dyscalculia' | 'attention';
+export type DifficultyKey = 'dyslexia';
 
 export interface ProgressPoint {
   label: string;

@@ -122,13 +122,18 @@ public class DoctorDirectoryService : IDoctorDirectoryService
         CancellationToken ct = default)
     {
         var doctor = await RequireApprovedDoctorAsync(doctorUserId, asNoTracking: false, ct);
-        var (workDays, slots, price, clinicName, clinicAddress, bio) =
+        var (workDays, slots, price, experienceYears, clinicName, clinicAddress, bio) =
             BookingInputValidator.ValidateScheduleUpdate(dto);
 
         doctor.WorkDaysJson = JsonSerializer.Serialize(workDays);
         doctor.SlotsJson = JsonSerializer.Serialize(slots);
         doctor.Price = price;
+        if (dto.ExperienceYears.HasValue)
+        {
+            doctor.ExperienceYears = experienceYears;
+        }
         doctor.ClinicName = clinicName;
+        doctor.Workplace = clinicName;
         doctor.ClinicAddress = clinicAddress;
         doctor.Bio = bio;
 

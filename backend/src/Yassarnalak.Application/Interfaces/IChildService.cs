@@ -8,6 +8,8 @@ public interface IChildService
 
     Task<List<ChildDto>> GetMyChildrenAsync(CancellationToken cancellationToken = default);
 
+    Task<List<ChildDto>> GetManagedChildrenAsync(string specialistId, CancellationToken cancellationToken = default);
+
     Task<ChildDto> GetChildAsync(string id, CancellationToken cancellationToken = default);
 
     Task<ChildDto> UpdateChildAsync(string id, UpdateChildDto dto, CancellationToken cancellationToken = default);

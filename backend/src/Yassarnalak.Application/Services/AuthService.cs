@@ -70,7 +70,7 @@ public class AuthService : IAuthService
             _ => null
         };
 
-        return new UserProfileDto
+        var profile = new UserProfileDto
         {
             UserId = user.Id,
             FullName = user.FullName,
@@ -83,6 +83,50 @@ public class AuthService : IAuthService
             Role = roles.FirstOrDefault() ?? "User",
             CreatedAt = user.CreatedAt
         };
+
+        if (user is Doctor doc)
+        {
+            profile.Specialty = doc.Specialty;
+            profile.LicenseNo = doc.LicenseNo;
+            profile.ClinicName = doc.ClinicName ?? doc.Workplace;
+            profile.Workplace = doc.Workplace ?? doc.ClinicName;
+            profile.ClinicAddress = doc.ClinicAddress;
+            profile.ExperienceYears = doc.ExperienceYears;
+            profile.Bio = doc.Bio;
+            profile.Price = doc.Price;
+        }
+        else if (user is Specialist spec)
+        {
+            profile.Specialty = spec.Specialization;
+            profile.LicenseNo = spec.LicenseNo;
+            profile.ClinicName = spec.Workplace;
+            profile.Workplace = spec.Workplace;
+            profile.ExperienceYears = spec.ExperienceYears;
+            profile.Bio = spec.Bio;
+        }
+        else if (user is Child child)
+        {
+            profile.Username = child.UserName;
+            profile.BirthDate = child.BirthDate;
+            profile.AgeText = CalculateChildAgeText(child.BirthDate);
+            profile.LearningDifficulty = child.LearningDifficulty.ToString().ToLowerInvariant();
+            profile.Points = child.Points;
+            profile.CurrentStreak = child.CurrentStreak;
+            profile.LongestStreak = child.LongestStreak;
+            profile.Avatar = child.Avatar;
+        }
+
+        return profile;
+    }
+
+    private static string CalculateChildAgeText(DateOnly birthDate)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var months = (today.Year - birthDate.Year) * 12 + today.Month - birthDate.Month;
+        if (today.Day < birthDate.Day) months--;
+        if (months < 0) months = 0;
+
+        return $"{months / 12} سنوات و {months % 12} شهور";
     }
 
     public async Task ChangePasswordAsync(string userId, ChangePasswordDto dto, CancellationToken cancellationToken = default)

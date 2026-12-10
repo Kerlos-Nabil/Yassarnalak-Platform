@@ -1,9 +1,6 @@
 import {
   BookOpenIcon,
-  CalculatorIcon,
-  FocusIcon,
   MessageCircleQuestionIcon,
-  PencilLineIcon,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -20,24 +17,6 @@ export const communityCategories: CategoryMeta[] = [
     label: 'عُسر القراءة',
     blurb: 'أهالي أطفال عندهم صعوبة في القراءة والتهجي. أسئلة وإجابات موثّقة من الأخصائيين.',
     icon: BookOpenIcon,
-  },
-  {
-    key: 'dysgraphia',
-    label: 'عُسر الكتابة',
-    blurb: 'صعوبات الخط والكتابة اليدوية والتعبير الكتابي، وإزاي نساعد أطفالنا.',
-    icon: PencilLineIcon,
-  },
-  {
-    key: 'dyscalculia',
-    label: 'عُسر الحساب',
-    blurb: 'صعوبة الأرقام والعمليات الحسابية، وطرق تبسيط الرياضيات للطفل.',
-    icon: CalculatorIcon,
-  },
-  {
-    key: 'attention',
-    label: 'الانتباه والمعالجة',
-    blurb: 'تشتت الانتباه وبطء المعالجة، وتنظيم الروتين والمذاكرة.',
-    icon: FocusIcon,
   },
   {
     key: 'general',

@@ -57,7 +57,7 @@ public static class BookingInputValidator
         return (childId, doctorId, dto.Date, slot, notes);
     }
 
-    public static (List<int> WorkDays, List<string> Slots, decimal Price, string? ClinicName, string? ClinicAddress, string? Bio)
+    public static (List<int> WorkDays, List<string> Slots, decimal Price, short? ExperienceYears, string? ClinicName, string? ClinicAddress, string? Bio)
         ValidateScheduleUpdate(UpdateDoctorScheduleRequestDto? dto)
     {
         if (dto is null)
@@ -93,6 +93,11 @@ public static class BookingInputValidator
             errors["price"] = ["Price must be between 0 and 100000."];
         }
 
+        if (dto.ExperienceYears is < 0 or > 80)
+        {
+            errors["experienceYears"] = ["Experience years must be between 0 and 80."];
+        }
+
         var clinicName = string.IsNullOrWhiteSpace(dto.ClinicName) ? null : dto.ClinicName.Trim();
         if (clinicName is { Length: > 150 })
         {
@@ -116,6 +121,6 @@ public static class BookingInputValidator
             throw new ValidationException("Schedule validation failed.", errors);
         }
 
-        return (workDays, slots, dto.Price, clinicName, clinicAddress, bio);
+        return (workDays, slots, dto.Price, dto.ExperienceYears, clinicName, clinicAddress, bio);
     }
 }

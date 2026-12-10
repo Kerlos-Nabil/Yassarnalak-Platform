@@ -5,7 +5,6 @@ import { AccessibilityIcon, RotateCcwIcon, XIcon } from 'lucide-react';
 import { useA11y } from './AccessibilityProvider';
 import { correctionMatrix } from './settings';
 import { LivePreview } from './LivePreview';
-import { PresetChips } from './PresetChips';
 import { Controls } from './Controls';
 import { ReadAloud } from './ReadAloud';
 
@@ -138,7 +137,6 @@ function Panel({ counter }: {counter: React.CSSProperties;}) {
         <LivePreview />
 
         <div className="flex-1 space-y-9 overflow-y-auto border-t border-white/20 px-6 py-6">
-          <PresetChips />
           <Controls />
         </div>
 
@@ -192,27 +190,6 @@ export function AccessibilityWidget() {
       </button>
 
       {/* first visit banner */}
-      <AnimatePresence>
-        {!bannerSeen && !panelOpen &&
-        <motion.div
-          role="region"
-          aria-label="تخصيص الموقع"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 16 }}
-          transition={{ duration: 0.25, ease }}
-          style={counter}
-          className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-[460px] flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 shadow-soft md:bottom-6">
-          
-            <p className="font-bold text-ink">تحب نخصص لك الموقع؟</p>
-            <div className="flex gap-2">
-              <button type="button" onClick={openPanel} className="min-h-[48px] rounded-full bg-accent px-6 font-bold text-ink hover:bg-accent-hover">نعم</button>
-              <button type="button" onClick={dismissBanner} className="min-h-[48px] rounded-full px-5 font-bold text-primary hover:bg-primary-light">لاحقًا</button>
-            </div>
-          </motion.div>
-        }
-      </AnimatePresence>
-
       <AnimatePresence>{panelOpen && <Panel counter={counter} />}</AnimatePresence>
     </div>,
     document.body);

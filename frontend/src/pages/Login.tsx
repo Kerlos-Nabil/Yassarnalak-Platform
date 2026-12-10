@@ -7,7 +7,6 @@ import { Button } from '../components/ui/Button';
 import { Field, inputClass } from '../components/signup/Field';
 import { PasswordField } from '../components/signup/PasswordField';
 import { homePathFor, useAuth } from '../auth/AuthContext';
-import { emailError } from '../auth/validators';
 
 export function Login() {
   const { login } = useAuth();
@@ -27,16 +26,16 @@ export function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: typeof errors = {};
-    const em = emailError(email);
+    const identifier = email.trim();
 
-    if (em) next.email = em;
-    if (!password) next.password = 'اكتب كلمة المرور';
+    if (!identifier) next.email = 'اكتب البريد الإلكتروني أو اسم المستخدم';
+    if (!password) next.password = 'اكتب كلمة المرور أو رمز الدخول';
 
     setErrors(next);
     if (Object.keys(next).length) return;
 
     setBusy(true);
-    const res = await login(email, password);
+    const res = await login(identifier, password);
     setBusy(false);
 
     if (!res.ok) {
@@ -94,12 +93,17 @@ export function Login() {
               </p>
             )}
 
-            <Field id="email" label="البريد الإلكتروني" error={errors.email}>
+            <Field
+              id="email"
+              label="البريد الإلكتروني أو اسم المستخدم"
+              error={errors.email}
+            >
               <input
                 id="email"
                 dir="ltr"
-                type="email"
-                autoComplete="email"
+                type="text"
+                autoComplete="username"
+                placeholder="name@example.com أو username"
                 className={`${inputClass} text-end`}
                 value={email}
                 onChange={(e) => {

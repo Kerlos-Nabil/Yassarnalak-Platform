@@ -12,6 +12,7 @@ export interface ChildDto {
   gender: string;
   learningDifficulty: LearningDifficulty;
   isActive: boolean;
+  email?: string | null;
   username: string;
   avatar: string | null;
   points: number;
@@ -24,7 +25,8 @@ export interface CreateChildDto {
   birthDate: string;
   gender: string;
   learningDifficulty: LearningDifficulty;
-  username: string;
+  email?: string | null;
+  username?: string | null;
   pin: string;
 }
 

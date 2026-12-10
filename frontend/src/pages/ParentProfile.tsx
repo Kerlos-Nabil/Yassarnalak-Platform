@@ -68,12 +68,16 @@ const emptyChildForm: {
   name: string;
   birthDate: string;
   gender: string;
+  learningDifficulty: LearningDifficulty;
+  email: string;
   username: string;
   pin: string;
 } = {
   name: '',
   birthDate: '',
   gender: '',
+  learningDifficulty: 'dyslexia',
+  email: '',
   username: '',
   pin: '',
 };
@@ -410,13 +414,21 @@ export function ParentProfile() {
       return;
     }
 
-    if (!addForm.username.trim()) {
-      setPageError('من فضلك أدخلي اسم المستخدم.');
+    const cleanEmail = addForm.email.trim();
+    const cleanUsername = addForm.username.trim();
+
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setPageError('من فضلك أدخلي بريدًا إلكترونيًا صحيحًا لحساب الطفل.');
       return;
     }
 
-    if (!/^\d{4,6}$/.test(addForm.pin)) {
-      setPageError('الـ PIN لازم يكون من 4 إلى 6 أرقام.');
+    if (cleanUsername.includes(' ')) {
+      setPageError('اسم المستخدم يجب ألا يحتوي على مسافات.');
+      return;
+    }
+
+    if (addForm.pin.length < 4 || addForm.pin.length > 50 || /\s/.test(addForm.pin)) {
+      setPageError('كلمة مرور الطفل أو رمز الدخول يجب أن يكون 4 أحرف أو أرقام على الأقل وبدون مسافات.');
       return;
     }
 
@@ -424,8 +436,9 @@ export function ParentProfile() {
       name: addForm.name.trim(),
       birthDate: addForm.birthDate,
       gender: addForm.gender,
-      learningDifficulty: 'unknown',
-      username: addForm.username.trim(),
+      learningDifficulty: addForm.learningDifficulty,
+      email: cleanEmail,
+      username: cleanUsername || cleanEmail,
       pin: addForm.pin,
     };
 
@@ -538,8 +551,8 @@ export function ParentProfile() {
 
     clearMessages();
 
-    if (!/^\d{4,6}$/.test(newPin)) {
-      setPageError('الـ PIN الجديد لازم يكون من 4 إلى 6 أرقام.');
+    if (newPin.length < 4 || newPin.length > 50 || /\s/.test(newPin)) {
+      setPageError('كلمة المرور أو رمز الدخول الجديد يجب أن يكون 4 أحرف أو أرقام على الأقل وبدون مسافات.');
       return;
     }
 
@@ -551,10 +564,10 @@ export function ParentProfile() {
       setPinChild(null);
       setNewPin('');
       setSuccessMessage(
-        `تم تغيير رمز PIN الخاص بـ ${pinChild.name} بنجاح.`,
+        `تم تحديث بيانات الدخول الخاصة بـ ${pinChild.name} بنجاح.`,
       );
     } catch (error) {
-      setPageError(getFriendlyError(error, 'تغيير رمز PIN'));
+      setPageError(getFriendlyError(error, 'تحديث كلمة مرور الطفل'));
     } finally {
       setSaving(false);
     }
@@ -719,8 +732,17 @@ export function ParentProfile() {
                           العمر: {ageText(child.birthDate)}
                         </p>
 
+                        {child.email && (
+                          <p className="mt-1 text-sm text-ink-soft">
+                            البريد الإلكتروني:{' '}
+                            <span dir="ltr" className="font-semibold text-ink">
+                              {child.email}
+                            </span>
+                          </p>
+                        )}
+
                         <p className="mt-1 text-sm text-ink-soft">
-                          اسم المستخدم: {child.username}
+                          اسم المستخدم: <span dir="ltr">{child.username}</span>
                         </p>
 
                         <p className="mt-1 text-sm text-ink-soft">
@@ -819,7 +841,7 @@ export function ParentProfile() {
                         disabled={saving || !child.isActive}
                       >
                         <KeyRoundIcon aria-hidden="true" />
-                        تغيير PIN
+                        تغيير كلمة المرور
                       </Button>
 
                       {child.isActive && (
@@ -878,6 +900,7 @@ export function ParentProfile() {
                   <input
                     required
                     type="date"
+                    max={new Date().toISOString().slice(0, 10)}
                     value={addForm.birthDate}
                     onChange={(e) =>
                       setAddForm({ ...addForm, birthDate: e.target.value })
@@ -897,36 +920,66 @@ export function ParentProfile() {
                     className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
                   >
                     <option value="">اختاري النوع</option>
-                    <option value="Male">ذكر</option>
-                    <option value="Female">أنثى</option>
+                    <option value="male">ذكر</option>
+                    <option value="female">أنثى</option>
                   </select>
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="font-semibold text-ink">اسم المستخدم</span>
+                  <span className="font-semibold text-ink">صعوبة التعلم</span>
+                  {renderDifficultySelect(
+                    addForm.learningDifficulty,
+                    (value) =>
+                      setAddForm({ ...addForm, learningDifficulty: value }),
+                  )}
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">
+                    البريد الإلكتروني للطفل (لتسجيل الدخول)
+                  </span>
                   <input
                     required
-                    value={addForm.username}
+                    type="email"
+                    dir="ltr"
+                    value={addForm.email}
                     onChange={(e) =>
-                      setAddForm({ ...addForm, username: e.target.value })
+                      setAddForm({ ...addForm, email: e.target.value })
                     }
-                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
-                    placeholder="اسم مستخدم الطفل"
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-end text-ink"
+                    placeholder="child@example.com"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="font-semibold text-ink">PIN</span>
+                  <span className="font-semibold text-ink">
+                    اسم المستخدم (اختياري)
+                  </span>
+                  <input
+                    dir="ltr"
+                    value={addForm.username}
+                    onChange={(e) =>
+                      setAddForm({ ...addForm, username: e.target.value })
+                    }
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-end text-ink"
+                    placeholder="مثلاً: yassin_2018 (أو يترك فارغًا)"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">
+                    كلمة المرور أو رمز الدخول (PIN)
+                  </span>
                   <input
                     required
                     type="password"
-                    inputMode="numeric"
+                    dir="ltr"
                     value={addForm.pin}
                     onChange={(e) =>
                       setAddForm({ ...addForm, pin: e.target.value })
                     }
-                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
-                    placeholder="أدخلي PIN"
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-end text-ink"
+                    placeholder="4 أحرف أو أرقام على الأقل"
                   />
                 </label>
 
@@ -1019,7 +1072,7 @@ export function ParentProfile() {
               >
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="text-xl font-bold text-ink">
-                    تغيير PIN الخاص بـ {pinChild.name}
+                    تغيير كلمة المرور / رمز الدخول لـ {pinChild.name}
                   </h3>
 
                   <button
@@ -1033,20 +1086,22 @@ export function ParentProfile() {
                 </div>
 
                 <label className="block space-y-1">
-                  <span className="font-semibold text-ink">PIN الجديد</span>
+                  <span className="font-semibold text-ink">
+                    كلمة المرور / رمز الدخول الجديد
+                  </span>
                   <input
                     required
                     type="password"
-                    inputMode="numeric"
+                    dir="ltr"
                     value={newPin}
                     onChange={(e) => setNewPin(e.target.value)}
-                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-ink"
-                    placeholder="أدخلي PIN الجديد"
+                    className="min-h-[48px] w-full rounded-xl border border-line bg-surface px-3 text-end text-ink"
+                    placeholder="4 أحرف أو أرقام على الأقل"
                   />
                 </label>
 
                 <Button type="submit" variant="accent" disabled={saving}>
-                  {saving ? 'جاري التغيير...' : 'تأكيد تغيير PIN'}
+                  {saving ? 'جاري التغيير...' : 'تأكيد التغيير'}
                 </Button>
               </form>
             )}

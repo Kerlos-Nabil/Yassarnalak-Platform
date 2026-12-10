@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import {
   ArrowRightIcon,
   AwardIcon,
@@ -110,6 +110,10 @@ export function DoctorProfile() {
     }
   }, [location.hash, doctor]);
 
+  if (user?.role === 'child') {
+    return <Navigate to="/child" replace />;
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-cream" dir="rtl">
@@ -154,7 +158,7 @@ export function DoctorProfile() {
       setError(err instanceof ApiError ? err.message : 'تعذر تأكيد الحجز.');
       if (err instanceof ApiError && err.status === 409) {
         setSlot('');
-        doctorsApi.getAvailability(doctor.id, 7).then(setDays).catch(() => {});
+        doctorsApi.getAvailability(doctor.id, 7).then(setDays).catch(() => undefined);
       }
     } finally {
       setSubmitting(false);

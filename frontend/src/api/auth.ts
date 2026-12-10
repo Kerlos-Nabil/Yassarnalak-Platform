@@ -37,6 +37,14 @@ export interface UserProfileDto {
   experienceYears?: number | null;
   bio?: string | null;
   price?: number | null;
+  username?: string | null;
+  birthDate?: string | null;
+  ageText?: string | null;
+  learningDifficulty?: string | null;
+  points?: number | null;
+  currentStreak?: number | null;
+  longestStreak?: number | null;
+  avatar?: string | null;
 }
 
 interface RegisterBaseInput {

@@ -1,4 +1,4 @@
-export type Role = 'parent' | 'doctor' | 'specialist' | 'child';
+export type Role = 'parent' | 'doctor' | 'specialist';
 
 export const roleOptions: { id: Role; title: string; hint: string; proof: string }[] = [
   { id: 'parent', title: 'ولي أمر', hint: 'أبحث عن دعم لطفلي وأتابع تقدّمه', proof: 'شهادة ميلاد الطفل' },

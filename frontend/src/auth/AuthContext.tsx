@@ -11,7 +11,7 @@ import React, {
 } from 'react';
 
 import type { Role } from '../data/signup';
-export type UserRole = Role | 'admin';
+export type UserRole = Role | 'admin' | 'child';
 import { normalizeEmail } from './validators';
 
 import {
@@ -29,6 +29,17 @@ export interface ChildInfo {
   name: string;
   birth: string;
   certificateName: string;
+}
+
+export interface ChildAccountInfo {
+  username: string;
+  birthDate?: string;
+  ageText?: string;
+  learningDifficulty?: string;
+  points: number;
+  currentStreak: number;
+  longestStreak: number;
+  avatar?: string | null;
 }
 
 export interface ProInfo {
@@ -51,6 +62,7 @@ export interface User {
   area: string;
   status: 'active' | 'pending' | 'approved' | 'rejected';
   child?: ChildInfo;
+  childAccount?: ChildAccountInfo;
   pro?: ProInfo;
   createdAt: string;
 }
@@ -153,6 +165,20 @@ function mapProfileToUser(
         }
       : extras?.pro;
 
+  const childAccount: ChildAccountInfo | undefined =
+    role === 'child'
+      ? {
+          username: profile.username ?? profile.email ?? '',
+          birthDate: profile.birthDate ?? undefined,
+          ageText: profile.ageText ?? undefined,
+          learningDifficulty: profile.learningDifficulty ?? undefined,
+          points: profile.points ?? 0,
+          currentStreak: profile.currentStreak ?? 0,
+          longestStreak: profile.longestStreak ?? 0,
+          avatar: profile.avatar ?? null,
+        }
+      : undefined;
+
   return {
     id: profile.userId,
     role,
@@ -163,6 +189,7 @@ function mapProfileToUser(
     area: profile.area ?? '',
     status,
     child: extras?.child,
+    childAccount,
     pro,
     createdAt: profile.createdAt,
   };

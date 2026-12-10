@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
 import { Navbar } from '../components/landing/Navbar';
 import { Hero } from '../components/landing/Hero';
 import { JourneyStepper } from '../components/landing/JourneyStepper';
@@ -12,6 +13,7 @@ import { Disclaimer } from '../components/landing/Disclaimer';
 import { Footer } from '../components/landing/Footer';
 
 export function Landing() {
+  const { user } = useAuth();
   const { hash } = useLocation();
 
   useEffect(() => {
@@ -22,6 +24,10 @@ export function Landing() {
       target.scrollIntoView({ behavior: 'smooth' });
     }
   }, [hash]);
+
+  if (user?.role === 'child') {
+    return <Navigate to="/child" replace />;
+  }
 
   return (
     <div className="min-h-screen w-full bg-cream">

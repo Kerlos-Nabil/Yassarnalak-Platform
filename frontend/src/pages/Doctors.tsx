@@ -1,6 +1,6 @@
  
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import {
   ArrowRightIcon,
   BadgeCheckIcon,
@@ -101,6 +101,10 @@ export function Doctors() {
   useEffect(() => {
     loadDoctors();
   }, [loadDoctors]);
+
+  if (user?.role === 'child') {
+    return <Navigate to="/child" replace />;
+  }
 
   const items = data?.items ?? [];
   const total = data?.totalCount ?? 0;

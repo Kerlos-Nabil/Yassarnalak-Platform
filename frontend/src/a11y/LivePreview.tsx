@@ -21,9 +21,6 @@ export function LivePreview() {
         }}>
         
         <p>القراءة حق للجميع، ونحن هنا نيسّرها عليك.</p>
-        <span className="mt-2 inline-flex min-h-[40px] items-center rounded-full bg-primary px-5 text-sm font-bold text-white">
-          ابدأ الآن
-        </span>
       </div>
     </div>);
 

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
+import { useAuth } from '../auth/AuthContext';
 import { leaderboardApi, type LeaderboardEntry, type LeaderboardResponse } from '../api/leaderboard';
 import { toArabicDigits } from '../utils/numbers';
 
@@ -81,7 +82,7 @@ function ChildAvatar({ name, avatar, size = 'md' }: { name: string; avatar: stri
   );
 }
 
-function PodiumCard({ entry }: { entry: LeaderboardEntry }) {
+function PodiumCard({ entry, isChildViewer }: { entry: LeaderboardEntry; isChildViewer: boolean }) {
   const style = PODIUM_STYLES[entry.rank] ?? PODIUM_STYLES[3];
 
   return (
@@ -109,7 +110,7 @@ function PodiumCard({ entry }: { entry: LeaderboardEntry }) {
       {entry.isMine && (
         <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-bold text-primary">
           <SparklesIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          من أبطالك
+          {isChildViewer ? 'أنت هنا!' : 'من أبطالك'}
         </span>
       )}
 
@@ -128,6 +129,8 @@ function PodiumCard({ entry }: { entry: LeaderboardEntry }) {
 }
 
 export function Leaderboard() {
+  const { user } = useAuth();
+  const isChildViewer = user?.role === 'child';
   const [data, setData] = useState<LeaderboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -178,8 +181,8 @@ export function Leaderboard() {
                 <RefreshCwIcon className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
                 تحديث
               </Button>
-              <Button variant="primary" size="md" to="/exercise">
-                ابدأ تمريناً (+٣ نقاط)
+              <Button variant="primary" size="md" to={isChildViewer ? '/child' : '/exercise'}>
+                {isChildViewer ? 'تماريني' : 'ابدأ تمريناً (+٣ نقاط)'}
               </Button>
             </div>
           </div>
@@ -211,7 +214,7 @@ export function Leaderboard() {
               <section className="mt-6 rounded-card border border-primary/30 bg-primary-light/40 p-5 shadow-soft">
                 <div className="flex items-center gap-2 text-sm font-extrabold text-primary">
                   <SparklesIcon className="h-4 w-4" aria-hidden="true" />
-                  <span>ترتيب أطفالك الحالي</span>
+                  <span>{isChildViewer ? 'ترتيبك الحالي' : 'ترتيب أطفالك الحالي'}</span>
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {data.myChildren.map((child) => (
@@ -254,7 +257,7 @@ export function Leaderboard() {
                 </div>
                 <div className="grid gap-4 md:grid-cols-3 md:items-end pt-2">
                   {data.topThree.map((entry) => (
-                    <PodiumCard key={entry.childId} entry={entry} />
+                    <PodiumCard key={entry.childId} entry={entry} isChildViewer={isChildViewer} />
                   ))}
                 </div>
               </section>
@@ -314,7 +317,7 @@ export function Leaderboard() {
                               </p>
                               {entry.isMine && (
                                 <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold text-white">
-                                  طفلك
+                                  {isChildViewer ? 'أنت' : 'طفلك'}
                                 </span>
                               )}
                             </div>

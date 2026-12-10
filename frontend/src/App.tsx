@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Landing } from './pages/Landing';
 import { ChildExercise } from './pages/ChildExercise';
 import { ChildDashboard } from './pages/ChildDashboard';
+import { ChildExercises } from './pages/ChildExercises';
 import { SpecialistDashboard } from './pages/SpecialistDashboard';
 import { ExerciseLibrary } from './pages/ExerciseLibrary';
 import { SpecialistEvaluations } from './pages/SpecialistEvaluations';
@@ -63,6 +64,15 @@ export function App() {
               />
 
               <Route
+                path="/child/exercises"
+                element={
+                  <RequireAuth roles={['child']}>
+                    <ChildExercises />
+                  </RequireAuth>
+                }
+              />
+
+              <Route
                 path="/login"
                 element={
                   <GuestOnly>
@@ -115,7 +125,7 @@ export function App() {
               <Route
                 path="/leaderboard"
                 element={
-                  <RequireAuth roles={['parent', 'doctor', 'specialist', 'admin']}>
+                  <RequireAuth roles={['child', 'parent', 'doctor', 'specialist', 'admin']}>
                     <Leaderboard />
                   </RequireAuth>
                 }

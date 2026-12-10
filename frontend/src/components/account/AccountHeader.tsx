@@ -10,15 +10,22 @@ const roleLabel = {
   doctor: 'دكتور',
   specialist: 'أخصائي متابعة',
   admin: 'مدير النظام',
+  child: 'بطل التعلّم',
 } as const;
 
 export function AccountHeader() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const links: { to: string; label: string }[] = [];
+  const links: { to: string; label: string; end?: boolean }[] = [];
 
-  if (user?.role === 'parent') {
+  if (user?.role === 'child') {
+    links.push(
+      { to: '/child', label: 'لوحتي', end: true },
+      { to: '/child/exercises', label: 'تماريني' },
+      { to: '/leaderboard', label: 'المتصدرون' }
+    );
+  } else if (user?.role === 'parent') {
     links.push(
       { to: '/profile', label: 'بروفايلي' },
       { to: '/leaderboard', label: 'المتصدرون' },
@@ -74,7 +81,7 @@ export function AccountHeader() {
     <header className="sticky top-0 z-40 border-b border-line/70 bg-cream/75 backdrop-blur-md">
       <div className="mx-auto flex h-20 max-w-[1100px] items-center justify-between gap-4 px-6">
         <Link
-          to="/"
+          to={user?.role === 'child' ? '/child' : '/'}
           aria-label="يَسَّرْنَالَك — الصفحة الرئيسية"
           className="shrink-0 rounded-xl"
         >
@@ -85,7 +92,7 @@ export function AccountHeader() {
           <ul className="flex items-center gap-1">
             {links.map((l) => (
               <li key={l.to}>
-                <NavLink to={l.to} className={linkClass}>
+                <NavLink to={l.to} end={l.end} className={linkClass}>
                   {l.label}
                 </NavLink>
               </li>
@@ -112,7 +119,7 @@ export function AccountHeader() {
                 {user.name.trim().charAt(0)}
               </span>
 
-              <NotificationBell />
+              {user.role !== 'child' && <NotificationBell />}
 
               <button
                 type="button"
@@ -157,7 +164,7 @@ export function AccountHeader() {
         <ul className="flex gap-1 overflow-x-auto px-4 py-2">
           {links.map((l) => (
             <li key={l.to}>
-              <NavLink to={l.to} className={linkClass}>
+              <NavLink to={l.to} end={l.end} className={linkClass}>
                 {l.label}
               </NavLink>
             </li>

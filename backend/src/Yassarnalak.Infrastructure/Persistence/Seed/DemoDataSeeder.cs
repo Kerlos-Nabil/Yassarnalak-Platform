@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Yassarnalak.Application.Interfaces;
@@ -12,54 +13,82 @@ namespace Yassarnalak.Infrastructure.Persistence.Seed;
 /// Seeds realistic Arabic test data on first startup so the platform is immediately usable
 /// across all roles (Admin, Doctors, Specialists, Parents, Children, Bookings, Exercises,
 /// Assignments, Leaderboard, Community Q&amp;A, and Notifications).
+/// Focuses on Dyslexia (عُسر القراءة) and keeps every role's verification and login fields complete.
 /// </summary>
 public static class DemoDataSeeder
 {
     private const string SentinelParentEmail = "ahmed.mansour@yassarnalak.eg";
+    private const string SentinelChildEmail = "yassin.ahmed@yassarnalak.eg";
     private const string SentinelExerciseTitle = "التمييز السمعي للحروف المتشابهة";
+    private const string LegacyNumbersExerciseTitle = "رحلة الأرقام والعد السريع";
     private const string DemoPassword = "Yassarnalak@2026";
     private const string ChildPin = "1234";
+
+    private sealed record ChildSeedSpec(
+        string Username,
+        string Email,
+        string ParentId,
+        string? DoctorId,
+        string? SpecialistId,
+        string FullName,
+        string Nickname,
+        DateOnly BirthDate,
+        string Gender,
+        LearningDifficulty Difficulty,
+        DateOnly[] ActivityDates);
 
     public static async Task SeedAsync(
         ApplicationDbContext db,
         IIdentityService identity,
+        UserManager<ApplicationUser> userManager,
         ILogger logger,
         string? existingAdminId = null,
         CancellationToken ct = default)
     {
-        // Fast-path idempotency check: skip immediately once all demo sections are present.
+        // Fast-path idempotency check: skip once all v2 demo sections (including child emails,
+        // doctor license numbers, and dyslexia-focused exercises) are present.
         if (await identity.FindByEmailAsync(SentinelParentEmail, ct) is not null
+            && await identity.FindByEmailAsync(SentinelChildEmail, ct) is not null
+            && await db.Doctors.AnyAsync(d => d.Email == "dr.karim@yassarnalak.eg" && d.LicenseNo != null, ct)
             && await db.Exercises.AnyAsync(e => e.Title == SentinelExerciseTitle, ct)
+            && !await db.Exercises.AnyAsync(e => e.Title == LegacyNumbersExerciseTitle, ct)
             && await db.Notifications.AnyAsync(ct))
         {
             return;
         }
 
-        logger.LogInformation("Seeding realistic Arabic demo data for first run...");
+        logger.LogInformation("Seeding or synchronizing realistic Arabic dyslexia demo data...");
 
         var adminId = await EnsureAdminIdAsync(identity, existingAdminId, ct);
         var today = ResolveEgyptToday();
         var now = DateTimeOffset.UtcNow;
 
-        var (drKarim, drNadia, drHossam) = await SeedDoctorsAsync(identity, adminId, ct);
-        var (specSara, specYoussef) = await SeedSpecialistsAsync(identity, adminId, ct);
+        var (drKarim, drNadia, drHossam) = await SeedDoctorsAsync(db, identity, adminId, ct);
+        var (specSara, specYoussef) = await SeedSpecialistsAsync(db, identity, adminId, ct);
         var (parentAhmed, parentMona, parentKhaled) = await SeedParentsAsync(identity, ct);
 
-        var (yassin, jana, omar, layla, adam) = await SeedChildrenAsync(
+        var (yassin, jana, omar, layla, adam, nour) = await SeedChildrenAsync(
+            db,
             identity,
+            userManager,
             parentAhmed.Id, parentMona.Id, parentKhaled.Id,
             drKarim.Id, drNadia.Id, drHossam.Id,
             specSara.Id, specYoussef.Id,
             today,
             ct);
 
-        await SeedBookingsAsync(db, parentAhmed.Id, parentMona.Id, parentKhaled.Id,
+        await SeedBookingsAsync(
+            db,
+            parentAhmed.Id, parentMona.Id, parentKhaled.Id,
             yassin.Id, layla.Id, omar.Id, jana.Id,
-            drKarim.Id, drNadia.Id, drHossam.Id, today, now, ct);
+            drKarim.Id, drNadia.Id, drHossam.Id,
+            today, now, ct);
 
         await SeedExercisesAndAssignmentsAsync(
-            db, specSara.Id, specYoussef.Id,
-            yassin.Id, omar.Id, jana.Id, layla.Id, adam.Id, ct);
+            db,
+            specSara.Id, specYoussef.Id,
+            yassin.Id, omar.Id, jana.Id, layla.Id, adam.Id, nour.Id,
+            ct);
 
         var qPublished1Id = await SeedCommunityAsync(
             db, parentAhmed.Id, parentMona.Id, parentKhaled.Id,
@@ -68,7 +97,7 @@ public static class DemoDataSeeder
         await SeedNotificationsAsync(db, parentAhmed.Id, parentMona.Id, yassin.Id, qPublished1Id, ct);
 
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Realistic Arabic demo data seeded successfully.");
+        logger.LogInformation("Realistic Arabic dyslexia demo data seeded successfully.");
     }
 
     private static async Task<string> EnsureAdminIdAsync(
@@ -98,18 +127,20 @@ public static class DemoDataSeeder
     }
 
     private static async Task<(Doctor Karim, Doctor Nadia, Doctor Hossam)> SeedDoctorsAsync(
+        ApplicationDbContext db,
         IIdentityService identity,
         string adminId,
         CancellationToken ct)
     {
-        var drKarim = await CreateDoctorAsync(
-            identity,
+        var drKarim = await CreateOrSyncDoctorAsync(
+            db, identity,
             email: "dr.karim@yassarnalak.eg",
             fullName: "د. كريم المنشاوي",
             phone: "01001122334",
             governorate: "القاهرة",
             area: "مدينة نصر",
             specialty: "طب أطفال / مخ وأعصاب",
+            licenseNo: "MED-EG-14820",
             clinicName: "عيادة المنشاوي التخصصية",
             clinicAddress: "14 شارع عباس العقاد، مدينة نصر، القاهرة",
             experienceYears: 12,
@@ -117,18 +148,19 @@ public static class DemoDataSeeder
             avgRating: 4.9m,
             workDays: [0, 1, 2, 3, 4],
             slots: ["4:00 م", "5:00 م", "6:00 م", "7:00 م"],
-            bio: "استشاري طب الأطفال ونمو المخ وتقييم صعوبات التعلم والانتباه لدى الأطفال.",
+            bio: "استشاري طب الأطفال ونمو المخ وتقييم عُسر القراءة والوعي الصوتي لدى الأطفال.",
             approvedByAdminId: adminId,
             ct);
 
-        var drNadia = await CreateDoctorAsync(
-            identity,
+        var drNadia = await CreateOrSyncDoctorAsync(
+            db, identity,
             email: "dr.nadia@yassarnalak.eg",
             fullName: "د. نادية الشريف",
             phone: "01012233445",
             governorate: "الجيزة",
             area: "الدقي",
             specialty: "أخصائي تخاطب",
+            licenseNo: "MED-EG-19305",
             clinicName: "مركز النطق السليم",
             clinicAddress: "28 شارع مصدق، الدقي، الجيزة",
             experienceYears: 9,
@@ -140,14 +172,15 @@ public static class DemoDataSeeder
             approvedByAdminId: adminId,
             ct);
 
-        var drHossam = await CreateDoctorAsync(
-            identity,
+        var drHossam = await CreateOrSyncDoctorAsync(
+            db, identity,
             email: "dr.hossam@yassarnalak.eg",
             fullName: "د. حسام الدين طارق",
             phone: "01023344556",
             governorate: "الإسكندرية",
             area: "سموحة",
             specialty: "أخصائي نفسي",
+            licenseNo: "MED-EG-16712",
             clinicName: "عيادة إشراقة للطفولة",
             clinicAddress: "7 شارع فوزي معاذ، سموحة، الإسكندرية",
             experienceYears: 10,
@@ -155,19 +188,20 @@ public static class DemoDataSeeder
             avgRating: 4.7m,
             workDays: [1, 2, 3, 4],
             slots: ["4:00 م", "5:30 م", "7:00 م"],
-            bio: "أخصائي نفسي إكلينيكي للأطفال وبرامج الدعم السلوكي والانتباه والتركيز.",
+            bio: "أخصائي نفسي إكلينيكي للأطفال وبرامج الدعم السلوكي والنفسي لمواجهة عُسر القراءة وبناء الثقة.",
             approvedByAdminId: adminId,
             ct);
 
-        // Keep one doctor Pending so the Admin review queue has a realistic request.
-        _ = await CreateDoctorAsync(
-            identity,
+        // Keep one doctor Pending so the Admin review queue has a realistic complete request.
+        _ = await CreateOrSyncDoctorAsync(
+            db, identity,
             email: "dr.mariam@yassarnalak.eg",
             fullName: "د. مريم فؤاد",
             phone: "01034455667",
             governorate: "القاهرة",
             area: "المعادي",
             specialty: "أخصائي صعوبات تعلم",
+            licenseNo: "MED-EG-22419",
             clinicName: "مركز البداية للتعلّم",
             clinicAddress: "شارع 9، المعادي، القاهرة",
             experienceYears: 5,
@@ -175,7 +209,7 @@ public static class DemoDataSeeder
             avgRating: null,
             workDays: [0, 1, 3, 4],
             slots: ["4:00 م", "5:00 م", "6:00 م"],
-            bio: "تقييم وتشخيص حالات عُسر القراءة والكتابة ووضع الخطط العلاجية.",
+            bio: "تقييم وتشخيص حالات عُسر القراءة وصعوبات الفهم القرائي ووضع الخطط العلاجية.",
             approvedByAdminId: null,
             ct);
 
@@ -183,18 +217,20 @@ public static class DemoDataSeeder
     }
 
     private static async Task<(Specialist Sara, Specialist Youssef)> SeedSpecialistsAsync(
+        ApplicationDbContext db,
         IIdentityService identity,
         string adminId,
         CancellationToken ct)
     {
-        var specSara = await CreateSpecialistAsync(
-            identity,
+        var specSara = await CreateOrSyncSpecialistAsync(
+            db, identity,
             email: "sara.khatib@yassarnalak.eg",
             fullName: "أ. سارة الخطيب",
             phone: "01112233445",
             governorate: "القاهرة",
             area: "مصر الجديدة",
             specialization: "أخصائي تخاطب",
+            licenseNo: "SPEC-EG-3104",
             workplace: "مركز خطوة للتأهيل",
             experienceYears: 7,
             avgRating: 4.9m,
@@ -202,34 +238,36 @@ public static class DemoDataSeeder
             approvedByAdminId: adminId,
             ct);
 
-        var specYoussef = await CreateSpecialistAsync(
-            identity,
+        var specYoussef = await CreateOrSyncSpecialistAsync(
+            db, identity,
             email: "youssef.naggar@yassarnalak.eg",
             fullName: "أ. يوسف النجار",
             phone: "01123344556",
             governorate: "الجيزة",
             area: "المهندسين",
             specialization: "أخصائي صعوبات تعلم",
+            licenseNo: "SPEC-EG-4289",
             workplace: "أكاديمية نبض التعلم",
             experienceYears: 6,
             avgRating: 4.8m,
-            bio: "تصميم تمارين علاجية تفاعلية لعُسر الكتابة والحساب وتنمية التركيز.",
+            bio: "تصميم تمارين علاجية تفاعلية لعُسر القراءة والتهجئة والوعي الصوتي وتنمية التركيز القرائي.",
             approvedByAdminId: adminId,
             ct);
 
         // Keep one specialist Pending for Admin approval workflow.
-        _ = await CreateSpecialistAsync(
-            identity,
+        _ = await CreateOrSyncSpecialistAsync(
+            db, identity,
             email: "heba.pending@yassarnalak.eg",
             fullName: "أ. هبة سليمان",
             phone: "01134455667",
             governorate: "الإسكندرية",
             area: "سيدي جابر",
             specialization: "تربية خاصة",
+            licenseNo: "SPEC-EG-5120",
             workplace: "مركز الأمل للتربية الخاصة",
             experienceYears: 4,
             avgRating: null,
-            bio: "أخصائية تربية خاصة وتعديل سلوك وتنمية مهارات ما قبل القراءة.",
+            bio: "أخصائية تربية خاصة وتنمية مهارات ما قبل القراءة والوعي الصوتي للأطفال.",
             approvedByAdminId: null,
             ct);
 
@@ -255,8 +293,10 @@ public static class DemoDataSeeder
         return (parentAhmed, parentMona, parentKhaled);
     }
 
-    private static async Task<(Child Yassin, Child Jana, Child Omar, Child Layla, Child Adam)> SeedChildrenAsync(
+    private static async Task<(Child Yassin, Child Jana, Child Omar, Child Layla, Child Adam, Child Nour)> SeedChildrenAsync(
+        ApplicationDbContext db,
         IIdentityService identity,
+        UserManager<ApplicationUser> userManager,
         string parentAhmedId,
         string parentMonaId,
         string parentKhaledId,
@@ -268,43 +308,46 @@ public static class DemoDataSeeder
         DateOnly today,
         CancellationToken ct)
     {
-        var yassin = await CreateChildAsync(
-            identity, parentAhmedId, drKarimId, specSaraId,
-            "yassin_ahmed", "ياسين أحمد", "ياسين البطل", new DateOnly(2018, 4, 15), "male",
-            LearningDifficulty.Dyslexia,
-            [today.AddDays(-3), today.AddDays(-2), today.AddDays(-1), today, today, today, today, today], ct);
+        var specs = new[]
+        {
+            new ChildSeedSpec("yassin_ahmed", SentinelChildEmail, parentAhmedId, drKarimId, specSaraId,
+                "ياسين أحمد", "ياسين البطل", new DateOnly(2018, 4, 15), "male",
+                LearningDifficulty.Dyslexia,
+                [today.AddDays(-3), today.AddDays(-2), today.AddDays(-1), today, today, today, today, today]),
 
-        var jana = await CreateChildAsync(
-            identity, parentKhaledId, drHossamId, specYoussefId,
-            "jana_khaled", "جنى خالد", "نجمة القراءة", new DateOnly(2017, 9, 22), "female",
-            LearningDifficulty.Attention,
-            [today.AddDays(-2), today.AddDays(-1), today, today, today, today], ct);
+            new ChildSeedSpec("jana_khaled", "jana.khaled@yassarnalak.eg", parentKhaledId, drHossamId, specYoussefId,
+                "جنى خالد", "نجمة القراءة", new DateOnly(2017, 9, 22), "female",
+                LearningDifficulty.Dyslexia,
+                [today.AddDays(-2), today.AddDays(-1), today, today, today, today]),
 
-        var omar = await CreateChildAsync(
-            identity, parentMonaId, drNadiaId, specSaraId,
-            "omar_mona", "عمر منى", "عمر المبدع", new DateOnly(2018, 11, 3), "male",
-            LearningDifficulty.Dysgraphia,
-            [today.AddDays(-1), today, today, today, today], ct);
+            new ChildSeedSpec("omar_mona", "omar.mona@yassarnalak.eg", parentMonaId, drNadiaId, specSaraId,
+                "عمر منى", "عمر المبدع", new DateOnly(2018, 11, 3), "male",
+                LearningDifficulty.Dyslexia,
+                [today.AddDays(-1), today, today, today, today]),
 
-        var layla = await CreateChildAsync(
-            identity, parentAhmedId, drNadiaId, specSaraId,
-            "layla_ahmed", "ليلى أحمد", "ليلى الذكية", new DateOnly(2019, 2, 18), "female",
-            LearningDifficulty.Dyscalculia,
-            [today.AddDays(-1), today, today], ct);
+            new ChildSeedSpec("layla_ahmed", "layla.ahmed@yassarnalak.eg", parentAhmedId, drNadiaId, specSaraId,
+                "ليلى أحمد", "ليلى الذكية", new DateOnly(2019, 2, 18), "female",
+                LearningDifficulty.Dyslexia,
+                [today.AddDays(-1), today, today]),
 
-        var adam = await CreateChildAsync(
-            identity, parentKhaledId, drHossamId, specYoussefId,
-            "adam_khaled", "آدم خالد", "آدم الشجاع", new DateOnly(2019, 7, 10), "male",
-            LearningDifficulty.Dyslexia,
-            [today, today], ct);
+            new ChildSeedSpec("adam_khaled", "adam.khaled@yassarnalak.eg", parentKhaledId, drHossamId, specYoussefId,
+                "آدم خالد", "آدم الشجاع", new DateOnly(2019, 7, 10), "male",
+                LearningDifficulty.Dyslexia,
+                [today, today]),
 
-        _ = await CreateChildAsync(
-            identity, parentMonaId, null, specYoussefId,
-            "nour_mona", "نور منى", "نور القمر", new DateOnly(2020, 1, 25), "female",
-            LearningDifficulty.Unknown,
-            [today], ct);
+            new ChildSeedSpec("nour_mona", "nour.mona@yassarnalak.eg", parentMonaId, null, specYoussefId,
+                "نور منى", "نور القمر", new DateOnly(2020, 1, 25), "female",
+                LearningDifficulty.Unknown,
+                [today])
+        };
 
-        return (yassin, jana, omar, layla, adam);
+        var created = new List<Child>(specs.Length);
+        foreach (var spec in specs)
+        {
+            created.Add(await CreateOrSyncChildAsync(db, identity, userManager, spec, ct));
+        }
+
+        return (created[0], created[1], created[2], created[3], created[4], created[5]);
     }
 
     private static async Task SeedBookingsAsync(
@@ -323,8 +366,24 @@ public static class DemoDataSeeder
         DateTimeOffset now,
         CancellationToken ct)
     {
-        if (await db.Bookings.AnyAsync(b => b.ParentId == parentAhmedId, ct))
+        var existingBookings = await db.Bookings
+            .Where(b => b.ParentId == parentAhmedId || b.ParentId == parentMonaId || b.ParentId == parentKhaledId)
+            .ToListAsync(ct);
+
+        if (existingBookings.Count > 0)
         {
+            // Keep existing demo booking notes aligned with dyslexia-only focus.
+            foreach (var booking in existingBookings)
+            {
+                if (booking.ChildId == laylaId && booking.Notes?.Contains("الحساب") == true)
+                {
+                    booking.Notes = "كشف مبدئي لتقييم عُسر القراءة والوعي الصوتي.";
+                }
+                else if (booking.ChildId == omarId && booking.Notes?.Contains("عُسر الكتابة") == true)
+                {
+                    booking.Notes = "متابعة تقييم القراءة والتمييز البصري للحروف.";
+                }
+            }
             return;
         }
 
@@ -347,7 +406,7 @@ public static class DemoDataSeeder
             DoctorId = drNadiaId,
             Date = today.AddDays(2),
             Slot = "6:00 م",
-            Notes = "كشف مبدئي لصعوبات الحساب والتركيز.",
+            Notes = "كشف مبدئي لتقييم عُسر القراءة والوعي الصوتي.",
             CreatedAt = now.AddDays(-1)
         };
 
@@ -358,7 +417,7 @@ public static class DemoDataSeeder
             DoctorId = drNadiaId,
             Date = today.AddDays(3),
             Slot = "5:00 م",
-            Notes = "استشارة خط اليد وعُسر الكتابة.",
+            Notes = "متابعة تقييم القراءة والتمييز البصري للحروف.",
             CreatedAt = now
         };
 
@@ -386,23 +445,30 @@ public static class DemoDataSeeder
         string janaId,
         string laylaId,
         string adamId,
+        string nourId,
         CancellationToken ct)
     {
-        if (await db.Exercises.AnyAsync(e => e.SpecialistId == specSaraId, ct))
+        var templates = await db.ExerciseTemplates
+            .AsNoTracking()
+            .ToDictionaryAsync(t => t.Id, ct);
+
+        if (!templates.ContainsKey("listen-choose")
+            || !templates.ContainsKey("complete-word")
+            || !templates.ContainsKey("spelling")
+            || !templates.ContainsKey("letter-sound"))
         {
             return;
         }
 
-        var existingTemplateIds = await db.ExerciseTemplates
-            .AsNoTracking()
-            .Select(t => t.Id)
-            .ToHashSetAsync(ct);
+        var existingExercises = await db.Exercises
+            .Where(e => e.SpecialistId == specSaraId || e.SpecialistId == specYoussefId)
+            .ToListAsync(ct);
 
-        if (!existingTemplateIds.Contains("listen-choose")
-            || !existingTemplateIds.Contains("complete-word")
-            || !existingTemplateIds.Contains("spelling")
-            || !existingTemplateIds.Contains("letter-sound"))
+        if (existingExercises.Count > 0)
         {
+            SyncExistingDemoExercises(existingExercises, templates);
+            await EnsureDemoChildHasPendingAssignmentAsync(db, existingExercises, janaId, specYoussefId, ct);
+            await EnsureDemoChildHasPendingAssignmentAsync(db, existingExercises, nourId, specSaraId, ct);
             return;
         }
 
@@ -419,9 +485,9 @@ public static class DemoDataSeeder
             ]);
 
         var exCompleteWord = CreatePublishedExercise(
-            specSaraId, "complete-word", "إكمال الكلمة بالحرف الناقص", LearningDifficulty.Dysgraphia, "spelling", SkillLevel.Easy,
+            specSaraId, "complete-word", "إكمال الكلمة بالحرف الناقص", LearningDifficulty.Dyslexia, "spelling", SkillLevel.Easy,
             "أكمل الكلمة التالية باختيار الحرف الصحيح.",
-            "مناسب لتعزيز التهجئة والربط البصري.",
+            "مناسب لتعزيز التهجئة والربط البصري لحالات عُسر القراءة.",
             [
                 MakeQ("مَدْرَ...ة", "أ", ("أ", "س"), ("ب", "ص"), ("ج", "ث")),
                 MakeQ("كِتَا...", "ب", ("أ", "ت"), ("ب", "ب"), ("ج", "ث")),
@@ -430,29 +496,17 @@ public static class DemoDataSeeder
                 MakeQ("عُصْ...ور", "ب", ("أ", "ق"), ("ب", "ف"), ("ج", "و"))
             ]);
 
-        var exNumbers = CreatePublishedExercise(
-            specYoussefId, "spelling", "رحلة الأرقام والعد السريع", LearningDifficulty.Dyscalculia, "math", SkillLevel.Medium,
-            "احسب الناتج الصحيح بهدوء ثم اختر الرقم المناسب.",
-            "يدرّب الطفل على الجمع البسيط ومقارنة الأعداد.",
-            [
-                MakeQ("ما ناتج ٣ + ٤ ؟", "ب", ("أ", "٦"), ("ب", "٧"), ("ج", "٨")),
-                MakeQ("ما ناتج ٩ - ٣ ؟", "أ", ("أ", "٦"), ("ب", "٥"), ("ج", "٧")),
-                MakeQ("أي عدد أكبر من ٨ ؟", "ج", ("أ", "٥"), ("ب", "٧"), ("ج", "١٠")),
-                MakeQ("ما ناتج ٥ + ٥ ؟", "ب", ("أ", "٩"), ("ب", "١٠"), ("ج", "١١")),
-                MakeQ("العدد التالي بعد ١٣ هو:", "أ", ("أ", "١٤"), ("ب", "١٢"), ("ج", "١٥"))
-            ]);
+        var exSpelling = CreatePublishedExercise(
+            specYoussefId, "spelling", "اختيار الإملاء الصحيح للكلمات", LearningDifficulty.Dyslexia, "spelling", SkillLevel.Medium,
+            "اقرأ الخيارات بهدوء ثم اختر الكلمة المكتوبة إملائيًا بشكل صحيح.",
+            "يساعد أطفال عُسر القراءة على التمييز البصري بين الكلمات المتقاربة في النطق.",
+            BuildSpellingQuestions());
 
-        var exAttention = CreatePublishedExercise(
-            specYoussefId, "letter-sound", "تتبع الصوت والانتباه البصري", LearningDifficulty.Attention, "reading", SkillLevel.Medium,
-            "ركّز في أول حرف في كل كلمة واختر الكلمة المطابقة.",
-            "يساعد على زيادة مدة التركيز البصري والسمعي.",
-            [
-                MakeQ("أي كلمة تبدأ بحرف «الباء»؟", "أ", ("أ", "بَيْت"), ("ب", "تُفَّاح"), ("ج", "نَجْم")),
-                MakeQ("أي كلمة تبدأ بحرف «الميم»؟", "ج", ("أ", "قَمَر"), ("ب", "شَجَرَة"), ("ج", "مِفْتَاح")),
-                MakeQ("أي كلمة تحتوي على حرف «العين»؟", "ب", ("أ", "وَرْدَة"), ("ب", "عِنَب"), ("ج", "سَمَك")),
-                MakeQ("أي كلمة تنتهي بحرف «الراء»؟", "أ", ("أ", "بَحْر"), ("ب", "سَحَاب"), ("ج", "كِتَاب")),
-                MakeQ("أي كلمة تبدأ بحرف «الألف»؟", "ج", ("أ", "بَحْر"), ("ب", "دَفْتَر"), ("ج", "أَسَد"))
-            ]);
+        var exLetterSound = CreatePublishedExercise(
+            specYoussefId, "letter-sound", "الوعي الصوتي وتمييز الحروف", LearningDifficulty.Dyslexia, "reading", SkillLevel.Medium,
+            "ركّز في أول حرف أو صوت في كل كلمة واختر الكلمة المطابقة.",
+            "يساعد على تقوية الوعي الصوتي والربط بين الحرف وصوته.",
+            BuildLetterSoundQuestions());
 
         var exDraft = Exercise.CreateDraft(
             specSaraId, "complete-word", "مسودة: تكوين الجمل البسيطة", LearningDifficulty.Dyslexia, "reading", SkillLevel.Hard,
@@ -460,7 +514,7 @@ public static class DemoDataSeeder
             "اقرأ الجملة واختر الفعل المناسب.",
             "مسودة قيد الإعداد لإضافة 4 أسئلة أخرى.");
 
-        db.Exercises.AddRange(exListening, exCompleteWord, exNumbers, exAttention, exDraft);
+        db.Exercises.AddRange(exListening, exCompleteWord, exSpelling, exLetterSound, exDraft);
 
         var done1 = Assignment.Create(exListening, yassinId, specSaraId);
         done1.MarkCompleted();
@@ -468,16 +522,23 @@ public static class DemoDataSeeder
         var done2 = Assignment.Create(exCompleteWord, omarId, specSaraId);
         done2.MarkCompleted();
 
-        var done3 = Assignment.Create(exAttention, janaId, specYoussefId);
+        var done3 = Assignment.Create(exLetterSound, janaId, specYoussefId);
         done3.MarkCompleted();
 
+        // Ensure every seeded child has multiple pending dyslexia exercises on their dashboard.
         db.Assignments.AddRange(
             done1, done2, done3,
             Assignment.Create(exCompleteWord, yassinId, specSaraId),
+            Assignment.Create(exSpelling, yassinId, specYoussefId),
+            Assignment.Create(exListening, janaId, specSaraId),
+            Assignment.Create(exCompleteWord, janaId, specSaraId),
+            Assignment.Create(exSpelling, janaId, specYoussefId),
             Assignment.Create(exListening, laylaId, specSaraId),
-            Assignment.Create(exNumbers, laylaId, specYoussefId),
-            Assignment.Create(exAttention, omarId, specYoussefId),
-            Assignment.Create(exNumbers, adamId, specYoussefId));
+            Assignment.Create(exSpelling, laylaId, specYoussefId),
+            Assignment.Create(exLetterSound, omarId, specYoussefId),
+            Assignment.Create(exSpelling, omarId, specYoussefId),
+            Assignment.Create(exSpelling, adamId, specYoussefId),
+            Assignment.Create(exListening, nourId, specSaraId));
     }
 
     private static async Task<string?> SeedCommunityAsync(
@@ -490,9 +551,14 @@ public static class DemoDataSeeder
         DateTimeOffset now,
         CancellationToken ct)
     {
-        if (await db.Questions.AnyAsync(q => q.ParentId == parentAhmedId, ct))
+        var existingQuestions = await db.Questions
+            .Where(q => q.ParentId == parentAhmedId || q.ParentId == parentMonaId || q.ParentId == parentKhaledId)
+            .ToListAsync(ct);
+
+        if (existingQuestions.Count > 0)
         {
-            return null;
+            SyncExistingDemoQuestions(existingQuestions);
+            return existingQuestions.FirstOrDefault(q => q.Status == QuestionStatus.Published)?.Id;
         }
 
         var qPublished1 = CreatePublishedQuestion(
@@ -503,25 +569,25 @@ public static class DemoDataSeeder
             now.AddDays(-6), now.AddDays(-5));
 
         var qPublished2 = CreatePublishedQuestion(
-            parentMonaId, specYoussefId, "dysgraphia",
-            "كيف نحسّن مسكة القلم وتنظيم السطر لطفل يعاني من عُسر الكتابة؟",
-            "عمر يضغط بقوة على القلم وتتعب يده سريعًا بعد سطرين فقط، كما تخرج الكلمات عن السطر. هل توجد تمارين لعضلات اليد الدقيقة؟",
-            "أنشطة تقوية الأصابع مثل اللعب بالمشابك والصلصال وتتبّع النقاط قبل الكتابة مفيدة جدًا، كما يُفضل استخدام أقلام مثلثة مريحة ودفاتر بمسافات واضحة بين السطور مع فترات راحة قصيرة.",
+            parentMonaId, specYoussefId, "dyslexia",
+            "كيف نساعد طفل عُسر القراءة على ربط الحروف لتكوين كلمة كاملة؟",
+            "عمر ينطق الحروف منفردة بشكل جيد لكنه يتردد عند دمجها في كلمة من ثلاثة أو أربعة أحرف. ما الخطوات العملية لتدريبه؟",
+            "ابدأوا بمقاطع صوتية قصيرة (حرف + مد أو حركة) يوميًا قبل الانتقال للكلمة الكاملة، مع تكرار تمارين «أكمل الكلمة» و«استمع واختر» ومكافأة كل محاولة ناجحة.",
             now.AddDays(-4), now.AddDays(-3));
 
         var qPublished3 = CreatePublishedQuestion(
-            parentKhaledId, specYoussefId, "attention",
-            "طرق عملية لتنظيم وقت المذاكرة لطفل سريع التشتت",
-            "ابنتي جنى تفقد تركيزها بعد 7 دقائق تقريبًا من بدء المذاكرة. كيف نقسم وقتها بطريقة مشجعة؟",
-            "جرّبوا قاعدة (10 دقائق تركيز + 3 دقائق حركة أو مكافأة بصرية)، وإبعاد المشتتات عن مكتب المذاكرة، والاحتفال بالحفاظ على السلسلة اليومية في المنصة لتعزيز الدافعية.",
+            parentKhaledId, specYoussefId, "general",
+            "طرق عملية لتنظيم وقت التمرين اليومي وتشجيع الطفل دون ملل",
+            "ابنتي جنى تشعر بالملل سريعًا عند المذاكرة الطويلة. كيف نقسم وقتها بطريقة مشجعة؟",
+            "جرّبوا قاعدة (10 دقائق تمرين تفاعلي + 3 دقائق راحة وحركة)، وإبعاد المشتتات أثناء القراءة، والاحتفال بالحفاظ على السلسلة اليومية والنقاط في المنصة لتعزيز الدافعية.",
             now.AddDays(-3), now.AddDays(-2));
 
         var qPending1 = new Question
         {
             ParentId = parentAhmedId,
-            Category = "dyscalculia",
-            Title = "كيف أساعد ليلى في فهم الجمع والطرح بالأشياء المحسوسة؟",
-            Body = "ليلى تحفظ الأرقام شفهيًا لكنها تتلخبط عند جمع رقمين معًا. ما الأدوات البسيطة المناسبة في البيت؟",
+            Category = "dyslexia",
+            Title = "ما أفضل طريقة لتدريب ليلى على التمييز بين السين والصاد؟",
+            Body = "ليلى تخلط أحيانًا بين الحروف المتقاربة في الصوت أثناء القراءة. هل نبدأ بتمارين الاستماع أم التهجئة؟",
             Status = QuestionStatus.Pending,
             CreatedAt = now.AddHours(-12)
         };
@@ -555,7 +621,11 @@ public static class DemoDataSeeder
         string? qPublished1Id,
         CancellationToken ct)
     {
-        if (await db.Notifications.AnyAsync(n => n.UserId == parentAhmedId, ct))
+        var existingNotifications = await db.Notifications
+            .Where(n => n.UserId == parentAhmedId || n.UserId == parentMonaId || n.UserId == yassinId)
+            .ToListAsync(ct);
+
+        if (existingNotifications.Count > 0)
         {
             return;
         }
@@ -572,14 +642,14 @@ public static class DemoDataSeeder
                 parentAhmedId,
                 NotificationType.ExerciseAssigned,
                 "تمرين جديد لياسين وليلى",
-                "تم تكليف أطفالك بتمارين تفاعلية جديدة لرفع نقاطهم في لوحة المتصدرين.",
+                "تم تكليف أطفالك بتمارين قراءة جديدة لرفع نقاطهم في لوحة المتصدرين.",
                 targetType: "assignment",
                 targetId: yassinId),
             Notification.Create(
                 parentMonaId,
                 NotificationType.QuestionAnswered,
                 "تمت الإجابة على سؤالك",
-                "أجاب أ. يوسف النجار على استفسارك حول عُسر الكتابة.",
+                "أجاب أ. يوسف النجار على استفسارك في مجتمع عُسر القراءة.",
                 targetType: "question",
                 targetId: null),
             Notification.Create(
@@ -615,7 +685,8 @@ public static class DemoDataSeeder
         return user;
     }
 
-    private static Task<Doctor> CreateDoctorAsync(
+    private static async Task<Doctor> CreateOrSyncDoctorAsync(
+        ApplicationDbContext db,
         IIdentityService identity,
         string email,
         string fullName,
@@ -623,6 +694,7 @@ public static class DemoDataSeeder
         string governorate,
         string area,
         string specialty,
+        string licenseNo,
         string clinicName,
         string clinicAddress,
         short experienceYears,
@@ -632,8 +704,20 @@ public static class DemoDataSeeder
         string[] slots,
         string bio,
         string? approvedByAdminId,
-        CancellationToken ct) =>
-        GetOrCreateUserAsync(
+        CancellationToken ct)
+    {
+        var existing = await db.Doctors.FirstOrDefaultAsync(d => d.Email == email, ct);
+        if (existing is not null)
+        {
+            if (string.IsNullOrWhiteSpace(existing.LicenseNo))
+            {
+                existing.LicenseNo = licenseNo;
+            }
+            existing.Bio = bio;
+            return existing;
+        }
+
+        return await GetOrCreateUserAsync(
             identity,
             email,
             "Doctor",
@@ -646,6 +730,7 @@ public static class DemoDataSeeder
                     Governorate = governorate,
                     Area = area,
                     Specialty = specialty,
+                    LicenseNo = licenseNo,
                     ClinicName = clinicName,
                     ClinicAddress = clinicAddress,
                     Workplace = clinicName,
@@ -665,8 +750,10 @@ public static class DemoDataSeeder
                 return doctor;
             },
             ct);
+    }
 
-    private static Task<Specialist> CreateSpecialistAsync(
+    private static async Task<Specialist> CreateOrSyncSpecialistAsync(
+        ApplicationDbContext db,
         IIdentityService identity,
         string email,
         string fullName,
@@ -674,13 +761,26 @@ public static class DemoDataSeeder
         string governorate,
         string area,
         string specialization,
+        string licenseNo,
         string workplace,
         short experienceYears,
         decimal? avgRating,
         string bio,
         string? approvedByAdminId,
-        CancellationToken ct) =>
-        GetOrCreateUserAsync(
+        CancellationToken ct)
+    {
+        var existing = await db.Specialists.FirstOrDefaultAsync(s => s.Email == email, ct);
+        if (existing is not null)
+        {
+            if (string.IsNullOrWhiteSpace(existing.LicenseNo))
+            {
+                existing.LicenseNo = licenseNo;
+            }
+            existing.Bio = bio;
+            return existing;
+        }
+
+        return await GetOrCreateUserAsync(
             identity,
             email,
             "Specialist",
@@ -693,6 +793,7 @@ public static class DemoDataSeeder
                     Governorate = governorate,
                     Area = area,
                     Specialization = specialization,
+                    LicenseNo = licenseNo,
                     Workplace = workplace,
                     ExperienceYears = experienceYears,
                     AvgRating = avgRating,
@@ -707,6 +808,7 @@ public static class DemoDataSeeder
                 return specialist;
             },
             ct);
+    }
 
     private static Task<Parent> CreateParentAsync(
         IIdentityService identity,
@@ -733,41 +835,51 @@ public static class DemoDataSeeder
             },
             ct);
 
-    private static async Task<Child> CreateChildAsync(
+    private static async Task<Child> CreateOrSyncChildAsync(
+        ApplicationDbContext db,
         IIdentityService identity,
-        string parentId,
-        string? doctorId,
-        string? specialistId,
-        string username,
-        string fullName,
-        string nickname,
-        DateOnly birthDate,
-        string gender,
-        LearningDifficulty difficulty,
-        IEnumerable<DateOnly> activityDates,
+        UserManager<ApplicationUser> userManager,
+        ChildSeedSpec spec,
         CancellationToken ct)
     {
-        if (await identity.FindByNameAsync(username, ct) is Child existing)
+        var existing = await db.Children.FirstOrDefaultAsync(c => c.UserName == spec.Username, ct);
+        if (existing is not null)
         {
+            if (string.IsNullOrWhiteSpace(existing.Email))
+            {
+                existing.Email = spec.Email;
+                existing.NormalizedEmail = userManager.NormalizeEmail(spec.Email);
+                existing.EmailConfirmed = true;
+            }
+
+            if (existing.LearningDifficulty is LearningDifficulty.Dysgraphia
+                or LearningDifficulty.Dyscalculia
+                or LearningDifficulty.Attention)
+            {
+                existing.LearningDifficulty = LearningDifficulty.Dyslexia;
+            }
+
             return existing;
         }
 
         var child = new Child
         {
-            UserName = username,
-            FullName = fullName,
-            Nickname = nickname,
-            BirthDate = birthDate,
-            Gender = gender,
-            LearningDifficulty = difficulty,
-            ParentId = parentId,
-            DoctorId = doctorId,
-            SpecialistId = specialistId,
+            UserName = spec.Username,
+            Email = spec.Email,
+            EmailConfirmed = true,
+            FullName = spec.FullName,
+            Nickname = spec.Nickname,
+            BirthDate = spec.BirthDate,
+            Gender = spec.Gender,
+            LearningDifficulty = spec.Difficulty,
+            ParentId = spec.ParentId,
+            DoctorId = spec.DoctorId,
+            SpecialistId = spec.SpecialistId,
             IsActive = true,
             Status = UserStatus.Active
         };
 
-        foreach (var date in activityDates)
+        foreach (var date in spec.ActivityDates)
         {
             child.RecordTaskCompletion(date);
         }
@@ -777,6 +889,113 @@ public static class DemoDataSeeder
 
         return child;
     }
+
+    private static void SyncExistingDemoExercises(
+        List<Exercise> existingExercises,
+        IReadOnlyDictionary<string, ExerciseTemplate> templates)
+    {
+        foreach (var exercise in existingExercises)
+        {
+            if (!templates.TryGetValue(exercise.TemplateId, out var template))
+            {
+                continue;
+            }
+
+            if (exercise.Title == LegacyNumbersExerciseTitle)
+            {
+                exercise.UpdateContent(
+                    "اختيار الإملاء الصحيح للكلمات",
+                    LearningDifficulty.Dyslexia,
+                    "spelling",
+                    SkillLevel.Medium,
+                    BuildSpellingQuestions(),
+                    "اقرأ الخيارات بهدوء ثم اختر الكلمة المكتوبة إملائيًا بشكل صحيح.",
+                    "يساعد أطفال عُسر القراءة على التمييز البصري بين الكلمات المتقاربة في النطق.",
+                    template);
+            }
+            else if (exercise.Title == "تتبع الصوت والانتباه البصري" || exercise.LearningDifficulty == LearningDifficulty.Attention)
+            {
+                exercise.UpdateContent(
+                    "الوعي الصوتي وتمييز الحروف",
+                    LearningDifficulty.Dyslexia,
+                    "reading",
+                    exercise.Level ?? SkillLevel.Medium,
+                    BuildLetterSoundQuestions(),
+                    exercise.AudioText ?? "ركّز في أول حرف أو صوت في كل كلمة واختر الكلمة المطابقة.",
+                    "يساعد على تقوية الوعي الصوتي والربط بين الحرف وصوته.",
+                    template);
+            }
+            else if (exercise.LearningDifficulty is LearningDifficulty.Dysgraphia or LearningDifficulty.Dyscalculia)
+            {
+                exercise.UpdateContent(
+                    exercise.Title,
+                    LearningDifficulty.Dyslexia,
+                    exercise.SkillArea == "math" ? "spelling" : exercise.SkillArea,
+                    exercise.Level,
+                    exercise.Questions,
+                    exercise.AudioText,
+                    exercise.PrivateNote,
+                    template);
+            }
+        }
+    }
+
+    private static async Task EnsureDemoChildHasPendingAssignmentAsync(
+        ApplicationDbContext db,
+        List<Exercise> existingExercises,
+        string childId,
+        string specialistId,
+        CancellationToken ct)
+    {
+        var hasPending = await db.Assignments
+            .AnyAsync(a => a.ChildId == childId && a.Status == AssignmentStatus.Assigned, ct);
+
+        if (hasPending)
+        {
+            return;
+        }
+
+        var published = existingExercises.FirstOrDefault(e =>
+            e.Status == ExerciseStatus.Published && e.SpecialistId == specialistId);
+        if (published is not null)
+        {
+            db.Assignments.Add(Assignment.Create(published, childId, specialistId));
+        }
+    }
+
+    private static void SyncExistingDemoQuestions(List<Question> questions)
+    {
+        foreach (var q in questions)
+        {
+            if (string.Equals(q.Category, "dysgraphia", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(q.Category, "dyscalculia", StringComparison.OrdinalIgnoreCase))
+            {
+                q.Category = "dyslexia";
+            }
+            else if (string.Equals(q.Category, "attention", StringComparison.OrdinalIgnoreCase))
+            {
+                q.Category = "general";
+            }
+        }
+    }
+
+    private static ExerciseQuestion[] BuildSpellingQuestions() =>
+    [
+        MakeQ("اختر الكتابة الصحيحة للكلمة:", "أ", ("أ", "مَدْرَسَة"), ("ب", "مَدْرَصَة"), ("ج", "مَدْرَثَة")),
+        MakeQ("اختر الكتابة الصحيحة للكلمة:", "ب", ("أ", "سَدِيق"), ("ب", "صَدِيق"), ("ج", "ضَدِيق")),
+        MakeQ("اختر الكتابة الصحيحة للكلمة:", "أ", ("أ", "قَلْب"), ("ب", "كَلْب"), ("ج", "غَلْب")),
+        MakeQ("اختر الكتابة الصحيحة للكلمة:", "ج", ("أ", "سَوْب"), ("ب", "تَوْب"), ("ج", "ثَوْب")),
+        MakeQ("اختر الكتابة الصحيحة للكلمة:", "ب", ("أ", "تَبِيب"), ("ب", "طَبِيب"), ("ج", "دَبِيب"))
+    ];
+
+    private static ExerciseQuestion[] BuildLetterSoundQuestions() =>
+    [
+        MakeQ("أي كلمة تبدأ بحرف «الباء»؟", "أ", ("أ", "بَيْت"), ("ب", "تُفَّاح"), ("ج", "نَجْم")),
+        MakeQ("أي كلمة تبدأ بحرف «الميم»؟", "ج", ("أ", "قَمَر"), ("ب", "شَجَرَة"), ("ج", "مِفْتَاح")),
+        MakeQ("أي كلمة تحتوي على حرف «العين»؟", "ب", ("أ", "وَرْدَة"), ("ب", "عِنَب"), ("ج", "سَمَك")),
+        MakeQ("أي كلمة تنتهي بحرف «الراء»؟", "أ", ("أ", "بَحْر"), ("ب", "سَحَاب"), ("ج", "كِتَاب")),
+        MakeQ("أي كلمة تبدأ بحرف «الألف»؟", "ج", ("أ", "بَحْر"), ("ب", "دَفْتَر"), ("ج", "أَسَد"))
+    ];
 
     private static Exercise CreatePublishedExercise(
         string specialistId,

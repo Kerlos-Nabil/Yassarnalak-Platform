@@ -36,6 +36,7 @@ public static class DatabaseSeeder
         await DemoDataSeeder.SeedAsync(
             db,
             identity,
+            userManager,
             loggerFactory.CreateLogger(typeof(DemoDataSeeder)),
             adminId,
             ct);

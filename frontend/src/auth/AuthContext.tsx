@@ -98,6 +98,8 @@ export function homePathFor(user: User | null): string {
 
   if (user.role === 'admin') return '/admin';
 
+  if (user.role === 'child') return '/child';
+
   if (user.role === 'parent') return '/profile';
 
   if (user.status !== 'approved') return '/pending';
@@ -109,6 +111,7 @@ function mapRole(rawRole: string): UserRole {
   const lower = rawRole.toLowerCase();
 
   if (lower === 'admin') return 'admin';
+  if (lower === 'child') return 'child';
   if (lower === 'doctor') return 'doctor';
   if (lower === 'specialist') return 'specialist';
 
@@ -276,18 +279,7 @@ export function AuthProvider({
       try {
         const email = normalizeEmail(emailRaw);
 
-        const authRes = await authApi.login(email, password);
-
-        const normalizedRole = authRes.role.toLowerCase();
-
-        if (normalizedRole === 'child') {
-          clearSession();
-
-          return {
-            ok: false,
-            error: 'حسابات الأطفال تستخدم صفحة التمارين الخاصة بالطفل.',
-          };
-        }
+        await authApi.login(email, password);
 
         const loggedInUser = await syncProfileFromToken();
 

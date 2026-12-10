@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { Landing } from './pages/Landing';
 import { ChildExercise } from './pages/ChildExercise';
+import { ChildDashboard } from './pages/ChildDashboard';
 import { SpecialistDashboard } from './pages/SpecialistDashboard';
 import { ExerciseLibrary } from './pages/ExerciseLibrary';
 import { SpecialistEvaluations } from './pages/SpecialistEvaluations';
@@ -50,6 +51,15 @@ export function App() {
               <Route path="/" element={<Landing />} />
 
               <Route path="/exercise" element={<ChildExercise />} />
+
+              <Route
+                path="/child"
+                element={
+                  <RequireAuth roles={['child']}>
+                    <ChildDashboard />
+                  </RequireAuth>
+                }
+              />
 
               <Route
                 path="/login"

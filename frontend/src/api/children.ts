@@ -2,10 +2,7 @@ import { apiRequest } from './client';
 
 export type LearningDifficulty =
   | 'unknown'
-  | 'dyslexia'
-  | 'dysgraphia'
-  | 'dyscalculia'
-  | 'attention';
+  | 'dyslexia';
 
 export interface ChildDto {
   id: string;

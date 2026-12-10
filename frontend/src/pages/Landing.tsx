@@ -1,4 +1,5 @@
-import React from 'react';
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Navbar } from '../components/landing/Navbar';
 import { Hero } from '../components/landing/Hero';
 import { JourneyStepper } from '../components/landing/JourneyStepper';
@@ -11,6 +12,17 @@ import { Disclaimer } from '../components/landing/Disclaimer';
 import { Footer } from '../components/landing/Footer';
 
 export function Landing() {
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (!hash) return;
+    const id = hash.replace('#', '');
+    const target = document.getElementById(id);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [hash]);
+
   return (
     <div className="min-h-screen w-full bg-cream">
       <Navbar />

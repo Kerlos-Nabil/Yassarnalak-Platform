@@ -1,195 +1,340 @@
-import React, { useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRightIcon, CheckCircle2Icon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  CalendarClockIcon,
+  CheckCircle2Icon,
+  MapPinIcon,
+  PhoneIcon,
+  UserRoundIcon,
+  WalletIcon,
+  XCircleIcon,
+} from 'lucide-react';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
-import { Field, inputClass } from '../components/signup/Field';
-import { FileDrop } from '../components/signup/FileDrop';
 import { useAuth } from '../auth/AuthContext';
-import { allSpecialists } from '../data/directory';
-import { conditionLabel, conditions, severityLabels } from '../data/conditions';
-import { DiagCase, platform, usePlatform } from '../store/platform';
-import type { DifficultyKey } from '../types/dashboard';
+import { bookingsApi } from '../api/bookings';
+import { ApiError } from '../api/client';
+import type { BookingItem } from '../types/booking';
 import { ageText, longDate } from '../utils/dates';
+import { toArabicDigits } from '../utils/numbers';
 
 const card = 'rounded-card border border-line bg-surface p-6 shadow-soft md:p-8';
-const area = `${inputClass} min-h-[120px] py-3`;
 
-const readDataUrl = (file: File) =>
-new Promise<string | undefined>((resolve) => {
-  if (file.size > 1024 * 1024) return resolve(undefined); // too big to keep in localStorage
-  const r = new FileReader();
-  r.onload = () => resolve(typeof r.result === 'string' ? r.result : undefined);
-  r.onerror = () => resolve(undefined);
-  r.readAsDataURL(file);
-});
-
-function Shell({ children }: {children: React.ReactNode;}) {
+function Shell({ children }: { children: ReactNode }) {
   return (
-  <div className="min-h-screen w-full bg-cream">
+    <div className="min-h-screen w-full bg-cream" dir="rtl">
       <AccountHeader />
-      <main className="mx-auto max-w-[760px] px-6 py-10">
-        <Link to="/doctor" className="inline-flex min-h-[44px] items-center gap-2 font-bold text-primary hover:underline">
+      <main className="mx-auto max-w-[780px] px-6 py-10">
+        <Link
+          to="/doctor"
+          className="inline-flex min-h-[44px] items-center gap-2 font-bold text-primary hover:underline"
+        >
           <ArrowRightIcon className="h-5 w-5" aria-hidden="true" />
-          حالاتي
+          العودة لحجوزات العيادة
         </Link>
         {children}
       </main>
-    </div>);
+    </div>
+  );
 }
+
+const statusLabel: Record<BookingItem['status'], { text: string; cls: string }> = {
+  confirmed: { text: 'مؤكد — بانتظار الكشف', cls: 'bg-primary-light text-primary' },
+  examined: { text: 'تم الكشف', cls: 'bg-success-tint text-success-ink' },
+  cancelled: { text: 'ملغي', cls: 'bg-error-tint text-error' },
+};
 
 export function DiagnosisForm() {
   const { bookingId = '' } = useParams();
   const { user } = useAuth();
-  const { bookings, cases } = usePlatform();
-  const booking = bookings.find((b) => b.id === bookingId);
-  const existing = cases.find((c) => c.bookingId === bookingId);
 
-  const specialists = useMemo(() => {
-    const list = allSpecialists();
-    return [...list].sort((a, b) => Number(b.governorate === user?.governorate) - Number(a.governorate === user?.governorate));
-  }, [user]);
+  const [booking, setBooking] = useState<BookingItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busyAction, setBusyAction] = useState<'examine' | 'cancel' | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
-  const [confirmed, setConfirmed] = useState<boolean | null>(null);
-  const [condition, setCondition] = useState<DifficultyKey | ''>('');
-  const [severity, setSeverity] = useState<'mild' | 'moderate' | 'severe' | ''>('');
-  const [notes, setNotes] = useState('');
-  const [recs, setRecs] = useState('');
-  const [rx, setRx] = useState<File | null>(null);
-  const [specialistId, setSpecialistId] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<DiagCase | null>(null);
+  useEffect(() => {
+    if (!bookingId) {
+      setError('معرّف الحجز غير صالح.');
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setError('');
+
+    bookingsApi
+      .getBookingById(bookingId)
+      .then((data) => {
+        if (active) setBooking(data);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : 'الحجز غير موجود أو ليس لديك صلاحية للوصول إليه.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [bookingId]);
 
   if (!user) return null;
 
-  if (!booking || booking.doctorId !== user.id) {
-    return <Shell><p className="mt-8 text-xl font-bold text-ink">الحجز ده مش موجود أو مش تابع لك.</p></Shell>;
-  }
-
-  const finished = done ?? existing;
-  if (finished) {
+  if (loading) {
     return (
       <Shell>
-        <section className={`${card} mt-4 text-center`}>
-          <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-success-tint text-success-ink"><CheckCircle2Icon className="h-10 w-10" aria-hidden="true" /></span>
-          <h1 className="mt-5 text-3xl font-bold text-ink">تم إرسال التشخيص والروشتة لولي الأمر</h1>
-          <p className="mt-2 text-ink-soft">
-            {finished.confirmed ?
-            <>تم تأكيد <strong>{conditionLabel(finished.condition)}</strong> للطفل {finished.childName}، وتم تحويله إلى <strong>{finished.specialistName}</strong> للمتابعة.</> :
-            <>تم حفظ نتيجة الكشف للطفل {finished.childName} (لم يتأكد التشخيص).</>}
-          </p>
-          <Button to="/doctor" variant="accent" className="mt-6">رجوع لحالاتي</Button>
-        </section>
-      </Shell>);
-
+        <div className={`${card} mt-4 space-y-4`}>
+          <div className="h-8 w-56 animate-pulse rounded-xl bg-cream" />
+          <div className="h-32 animate-pulse rounded-2xl bg-cream" />
+          <div className="h-12 w-full animate-pulse rounded-xl bg-cream" />
+        </div>
+      </Shell>
+    );
   }
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const er: Record<string, string> = {};
-    if (confirmed === null) er.confirmed = 'اختار نتيجة الكشف';
-    if (notes.trim().length < 10) er.notes = 'اكتب ملاحظات الكشف (10 حروف على الأقل)';
-    if (recs.trim().length < 10) er.recs = 'اكتب التوصيات (10 حروف على الأقل)';
-    if (confirmed) {
-      if (!condition) er.condition = 'اختار نوع الصعوبة';
-      if (!severity) er.severity = 'اختار درجة الشدة';
-      if (!rx) er.rx = 'ارفع الروشتة';
-      if (!specialistId) er.specialistId = 'اختار المتخصص المتابع';
-    }
-    setErrors(er);
-    if (Object.keys(er).length) return;
+  if (!booking) {
+    return (
+      <Shell>
+        <section className={`${card} mt-4 space-y-4`}>
+          <p role="alert" className="text-xl font-bold text-ink">
+            {error || 'الحجز ده مش موجود أو مش تابع لك.'}
+          </p>
+          <Button to="/doctor" variant="primary">
+            العودة إلى حالات العيادة
+          </Button>
+        </section>
+      </Shell>
+    );
+  }
 
-    setBusy(true);
-    const specialist = specialists.find((s) => s.id === specialistId);
-    const prescription = confirmed && rx ? { name: rx.name, size: rx.size, dataUrl: await readDataUrl(rx) } : undefined;
-    const c = platform.createCase({
-      bookingId: booking.id,
-      parentId: booking.parentId,
-      doctorId: user.id,
-      doctorName: booking.doctorName,
-      childName: booking.childName,
-      childBirth: booking.childBirth,
-      confirmed: Boolean(confirmed),
-      condition: confirmed ? (condition as DifficultyKey) : undefined,
-      severity: confirmed ? (severity as 'mild') : undefined,
-      notes: notes.trim(),
-      recommendations: recs.trim(),
-      prescription,
-      specialistId: confirmed ? specialistId : undefined,
-      specialistName: confirmed ? specialist?.name : undefined
-    });
-    setBusy(false);
-    setDone(c);
+  const handleExamine = async () => {
+    setBusyAction('examine');
+    setError('');
+    setNotice('');
+    setConfirmCancel(false);
+
+    try {
+      const updated = await bookingsApi.markExamined(booking.id);
+      setBooking(updated);
+      setNotice('تم تأكيد إتمام الكشف بنجاح.');
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : 'تعذر تأكيد الكشف حاليًا.'
+      );
+    } finally {
+      setBusyAction(null);
+    }
   };
+
+  const handleCancel = async () => {
+    setBusyAction('cancel');
+    setError('');
+    setNotice('');
+
+    try {
+      const updated = await bookingsApi.cancelBooking(booking.id);
+      setBooking(updated);
+      setConfirmCancel(false);
+      setNotice('تم إلغاء الحجز بنجاح.');
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : 'تعذر إلغاء الحجز حاليًا.'
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const badge = statusLabel[booking.status];
 
   return (
     <Shell>
-      <form onSubmit={submit} noValidate className={`${card} mt-4 grid gap-6`}>
-        <div>
-          <h1 className="text-3xl font-bold text-ink">نتيجة الكشف</h1>
-          <p className="mt-1 text-ink-soft">{booking.childName} — {ageText(booking.childBirth)} — {longDate(booking.date)}، {booking.slot}</p>
-          <p className="text-sm text-ink-soft">ولي الأمر: {booking.parentName}</p>
+      <section className={`${card} mt-4 space-y-6`}>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
+          <div>
+            <h1 className="text-3xl font-bold text-ink">
+              تفاصيل الكشف — {booking.childName}
+            </h1>
+            <p className="mt-1 text-ink-soft">
+              {ageText(booking.childBirthDate)}
+            </p>
+          </div>
+
+          <span className={`rounded-full px-4 py-1.5 text-sm font-bold ${badge.cls}`}>
+            {badge.text}
+          </span>
         </div>
 
-        <fieldset>
-          <legend className="mb-2 font-bold text-ink">هل تأكد التشخيص؟</legend>
-          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="هل تأكد التشخيص؟">
-            {([[true, 'نعم، تأكد التشخيص'], [false, 'لم يتأكد التشخيص']] as const).map(([v, label]) =>
-            <button key={label} type="button" role="radio" aria-checked={confirmed === v} onClick={() => {setConfirmed(v);setErrors({});}}
-            className={`min-h-[56px] rounded-2xl border-2 px-4 font-bold transition-colors duration-200 ${confirmed === v ? 'border-primary bg-primary-light text-primary' : 'border-line bg-surface text-ink hover:border-primary/50'}`}>
-                {label}
-              </button>
+        {notice && (
+          <p
+            role="status"
+            className="rounded-2xl bg-success-tint px-4 py-3 text-sm font-bold text-success-ink"
+          >
+            {notice}
+          </p>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="rounded-2xl bg-error-tint px-4 py-3 text-sm font-semibold text-error"
+          >
+            {error}
+          </p>
+        )}
+
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl bg-cream p-4">
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+              <CalendarClockIcon className="h-4 w-4 text-primary" aria-hidden="true" />
+              موعد الحجز
+            </dt>
+            <dd className="mt-1 font-bold text-ink">
+              {longDate(booking.date)} — {booking.slot}
+            </dd>
+          </div>
+
+          <div className="rounded-2xl bg-cream p-4">
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+              <UserRoundIcon className="h-4 w-4 text-primary" aria-hidden="true" />
+              ولي الأمر
+            </dt>
+            <dd className="mt-1 font-bold text-ink">
+              {booking.parentName}
+              {booking.parentPhone && (
+                <span className="mt-1 flex items-center gap-1 text-sm font-normal text-ink-soft">
+                  <PhoneIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <a dir="ltr" href={`tel:${booking.parentPhone}`} className="hover:underline">
+                    {booking.parentPhone}
+                  </a>
+                </span>
+              )}
+            </dd>
+          </div>
+
+          <div className="rounded-2xl bg-cream p-4">
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+              <MapPinIcon className="h-4 w-4 text-primary" aria-hidden="true" />
+              العيادة
+            </dt>
+            <dd className="mt-1 font-bold text-ink">
+              {booking.clinicName || 'عيادة خاصة'}
+              {booking.clinicAddress && (
+                <span className="mt-0.5 block text-sm font-normal text-ink-soft">
+                  {booking.clinicAddress}
+                </span>
+              )}
+            </dd>
+          </div>
+
+          <div className="rounded-2xl bg-cream p-4">
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+              <WalletIcon className="h-4 w-4 text-primary" aria-hidden="true" />
+              سعر الكشف
+            </dt>
+            <dd className="mt-1 font-bold text-ink">
+              {toArabicDigits(booking.price)} ج.م
+            </dd>
+          </div>
+
+          {booking.notes && (
+            <div className="rounded-2xl bg-cream p-4 sm:col-span-2">
+              <dt className="text-xs font-semibold text-ink-soft">ملاحظات ولي الأمر</dt>
+              <dd className="mt-1 leading-relaxed text-ink">{booking.notes}</dd>
+            </div>
+          )}
+        </dl>
+
+        {booking.status === 'confirmed' ? (
+          <div className="space-y-4 border-t border-line pt-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="accent"
+                size="lg"
+                disabled={busyAction !== null}
+                onClick={handleExamine}
+              >
+                <CheckCircle2Icon className="h-5 w-5" aria-hidden="true" />
+                {busyAction === 'examine' ? 'جاري تأكيد الكشف…' : 'تأكيد إتمام الكشف'}
+              </Button>
+
+              {!confirmCancel && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  disabled={busyAction !== null}
+                  onClick={() => setConfirmCancel(true)}
+                >
+                  <XCircleIcon className="h-5 w-5 text-error" aria-hidden="true" />
+                  إلغاء الحجز
+                </Button>
+              )}
+            </div>
+
+            {confirmCancel && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-error/30 bg-error-tint p-4">
+                <p className="text-sm font-bold text-error">
+                  هل أنت متأكد من إلغاء هذا الحجز؟ لن يمكن التراجع عن الإلغاء.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={busyAction !== null}
+                    onClick={handleCancel}
+                  >
+                    {busyAction === 'cancel' ? 'جاري الإلغاء…' : 'تأكيد الإلغاء'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busyAction !== null}
+                    onClick={() => setConfirmCancel(false)}
+                  >
+                    تراجع
+                  </Button>
+                </div>
+              </div>
             )}
           </div>
-          {errors.confirmed && <p role="alert" className="mt-1.5 text-sm font-semibold text-error">{errors.confirmed}</p>}
-        </fieldset>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
+            <p className="flex items-center gap-2 font-bold text-ink">
+              {booking.status === 'examined' ? (
+                <>
+                  <CheckCircle2Icon className="h-5 w-5 text-success" aria-hidden="true" />
+                  تم تأكيد الكشف على هذه الحالة.
+                </>
+              ) : (
+                <>
+                  <XCircleIcon className="h-5 w-5 text-error" aria-hidden="true" />
+                  هذا الحجز ملغي
+                  {booking.cancelledAt
+                    ? ` (${longDate(booking.cancelledAt.slice(0, 10))})`
+                    : '.'}
+                </>
+              )}
+            </p>
 
-        {confirmed &&
-        <>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field id="condition" label="نوع الصعوبة" error={errors.condition}>
-                <select id="condition" className={inputClass} value={condition} onChange={(e) => setCondition(e.target.value as DifficultyKey)}>
-                  <option value="">اختر</option>
-                  {conditions.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-                </select>
-              </Field>
-              <Field id="severity" label="درجة الشدة" error={errors.severity}>
-                <select id="severity" className={inputClass} value={severity} onChange={(e) => setSeverity(e.target.value as 'mild')}>
-                  <option value="">اختر</option>
-                  {Object.entries(severityLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-              </Field>
-            </div>
-          </>
-        }
-
-        <Field id="notes" label="ملاحظات الكشف" error={errors.notes}>
-          <textarea id="notes" className={area} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </Field>
-        <Field id="recs" label="التوصيات للأسرة" error={errors.recs}>
-          <textarea id="recs" className={area} value={recs} onChange={(e) => setRecs(e.target.value)} />
-        </Field>
-
-        {confirmed &&
-        <>
-            <div>
-              <FileDrop id="rx" label="رفع الروشتة" hint="هتظهر لولي الأمر في بروفايله" file={rx} onChange={setRx} />
-              {errors.rx && <p role="alert" className="mt-1.5 text-sm font-semibold text-error">{errors.rx}</p>}
-            </div>
-            <Field id="specialistId" label="المتخصص المتابع" error={errors.specialistId}>
-              <select id="specialistId" className={inputClass} value={specialistId} onChange={(e) => setSpecialistId(e.target.value)}>
-                <option value="">اختر المتخصص</option>
-                {specialists.map((s) => <option key={s.id} value={s.id}>{s.name} — {s.specialty} ({s.governorate}){s.sample ? ' — تجريبي' : ''}</option>)}
-              </select>
-            </Field>
-          </>
-        }
-
-        <Button type="submit" variant="accent" size="lg" fullWidth disabled={busy}>
-          {busy ? 'جاري الإرسال…' : 'تأكيد التشخيص وإرسال للمنصة'}
-        </Button>
-      </form>
-    </Shell>);
-
+            <Button to="/doctor" variant="accent">
+              العودة لحجوزات العيادة
+            </Button>
+          </div>
+        )}
+      </section>
+    </Shell>
+  );
 }

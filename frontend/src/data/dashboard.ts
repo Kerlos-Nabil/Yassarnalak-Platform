@@ -45,9 +45,6 @@ export const statCards: StatCard[] = [
 
 export const difficultyLabels: Record<DifficultyKey, string> = {
   dyslexia: 'عُسر القراءة',
-  dysgraphia: 'عُسر الكتابة',
-  dyscalculia: 'عُسر الحساب',
-  attention: 'الانتباه والمعالجة'
 };
 
 export const statusLabels: Record<CaseStatus, string> = {
@@ -80,15 +77,15 @@ export const caseload: ChildCase[] = [
   id: 'c2',
   nickname: 'صقر',
   ageGroup: '١٠–١٢ سنة',
-  difficulty: 'dysgraphia',
+  difficulty: 'dyslexia',
   lastActivity: 'أمس',
   mastery: 48,
   status: 'needs-attention',
   progress: toSeries([40, 42, 41, 45, 44, 47, 46, 48]),
   weakAreas: [
-  { skill: 'اتجاه كتابة الحروف', score: 32 },
+  { skill: 'التمييز البصري للحروف', score: 32 },
   { skill: 'التاء المربوطة والمفتوحة', score: 41 },
-  { skill: 'تنظيم السطر', score: 55 }]
+  { skill: 'قراءة الجمل القصيرة', score: 55 }]
 
 },
 {
@@ -110,30 +107,30 @@ export const caseload: ChildCase[] = [
   id: 'c4',
   nickname: 'بطل',
   ageGroup: '١٠–١٢ سنة',
-  difficulty: 'dyscalculia',
+  difficulty: 'dyslexia',
   lastActivity: 'اليوم',
   mastery: 84,
   status: 'progressing',
   progress: toSeries([52, 58, 63, 69, 74, 78, 81, 84]),
   weakAreas: [
-  { skill: 'القسمة الطويلة', score: 61 },
-  { skill: 'المسائل الكلامية', score: 68 },
-  { skill: 'الكسور', score: 72 }]
+  { skill: 'الطلاقة في القراءة', score: 61 },
+  { skill: 'الفهم القرائي', score: 68 },
+  { skill: 'التهجئة السمعية', score: 72 }]
 
 },
 {
   id: 'c5',
   nickname: 'فراشة',
   ageGroup: '٧–٩ سنوات',
-  difficulty: 'attention',
+  difficulty: 'dyslexia',
   lastActivity: 'منذ أسبوعين',
   mastery: 22,
   status: 'inactive',
   progress: toSeries([30, 34, 33, 28, 25, 24, 22, 22]),
   weakAreas: [
-  { skill: 'الانتباه السمعي', score: 25 },
-  { skill: 'تتبّع التعليمات', score: 30 },
-  { skill: 'الذاكرة العاملة', score: 38 }]
+  { skill: 'الربط بين الصوت والحرف', score: 25 },
+  { skill: 'تتبع السطر أثناء القراءة', score: 30 },
+  { skill: 'الذاكرة السمعية للكلمات', score: 38 }]
 
 },
 {

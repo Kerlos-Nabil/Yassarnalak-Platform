@@ -12,9 +12,10 @@ import {
   StethoscopeIcon,
   UserRoundCheckIcon,
   UsersIcon,
+  XCircleIcon,
 } from 'lucide-react';
 
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
 import { inputClass } from '../components/signup/Field';
@@ -30,8 +31,6 @@ import type {
   DoctorDashboardSummary,
   DoctorDetail,
 } from '../types/booking';
-import { conditionLabel } from '../data/conditions';
-import { usePlatform } from '../store/platform';
 import { ageText, longDate } from '../utils/dates';
 import { toArabicDigits } from '../utils/numbers';
 
@@ -49,7 +48,6 @@ const dayOptions = [
 
 export function DoctorHome() {
   const { user, refreshProfile } = useAuth();
-  const { cases } = usePlatform();
 
   const [summary, setSummary] = useState<DoctorDashboardSummary>({
     upcomingCount: 0,
@@ -62,9 +60,12 @@ export function DoctorHome() {
   const [dateFilter, setDateFilter] = useState('');
   const [page, setPage] = useState(1);
   const [bookingsPage, setBookingsPage] = useState<PagedResult<BookingItem> | null>(null);
+  const [examinedBookings, setExaminedBookings] = useState<BookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [bookingNotice, setBookingNotice] = useState('');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
 
   // Clinic profile & schedule settings panel
   const [doctorProfile, setDoctorProfile] = useState<DoctorDetail | null>(null);
@@ -84,13 +85,15 @@ export function DoctorHome() {
     setError('');
 
     try {
-      const [sum, list] = await Promise.all([
+      const [sum, list, examined] = await Promise.all([
         bookingsApi.getDoctorSummary(),
         bookingsApi.getDoctorBookings(statusFilter, dateFilter, page, 12),
+        bookingsApi.getDoctorBookings('examined', '', 1, 10),
       ]);
 
       setSummary(sum);
       setBookingsPage(list);
+      setExaminedBookings(examined.items);
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
         await refreshProfile().catch(() => null);
@@ -138,19 +141,35 @@ export function DoctorHome() {
     return <Navigate to="/pending" replace />;
   }
 
-  const myCases = cases
-    .filter((c) => c.doctorId === user.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
   const handleMarkExamined = async (bookingId: string) => {
     setUpdatingId(bookingId);
+    setConfirmCancelId(null);
     setError('');
+    setBookingNotice('');
 
     try {
       await bookingsApi.markExamined(bookingId);
+      setBookingNotice('تم تأكيد الكشف بنجاح.');
       await loadBookingsAndSummary();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'تعذر تحديث حالة الحجز.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleCancelBooking = async (bookingId: string) => {
+    setUpdatingId(bookingId);
+    setError('');
+    setBookingNotice('');
+
+    try {
+      await bookingsApi.cancelBooking(bookingId);
+      setConfirmCancelId(null);
+      setBookingNotice('تم إلغاء الحجز بنجاح.');
+      await loadBookingsAndSummary();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر إلغاء الحجز.');
     } finally {
       setUpdatingId(null);
     }
@@ -225,6 +244,11 @@ export function DoctorHome() {
       label: 'حالات تم الكشف عليها',
     },
     {
+      icon: <XCircleIcon className="h-6 w-6" aria-hidden="true" />,
+      value: summary.cancelledCount,
+      label: 'حجوزات ملغاة',
+    },
+    {
       icon: <CheckCircle2Icon className="h-6 w-6" aria-hidden="true" />,
       value: summary.totalCount,
       label: 'إجمالي الحجوزات',
@@ -272,7 +296,7 @@ export function DoctorHome() {
           </div>
         </header>
 
-        <ul className="grid gap-4 sm:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {stats.map((s) => (
             <li key={s.label} className={card}>
               <span className="text-primary">{s.icon}</span>
@@ -509,6 +533,15 @@ export function DoctorHome() {
           </section>
         )}
 
+        {bookingNotice && (
+          <p
+            role="status"
+            className="rounded-2xl bg-success-tint px-4 py-3 text-sm font-bold text-success-ink"
+          >
+            {bookingNotice}
+          </p>
+        )}
+
         {error && (
           <p
             role="alert"
@@ -647,7 +680,7 @@ export function DoctorHome() {
                     </div>
 
                     {b.status === 'confirmed' && (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
                           variant="secondary"
@@ -656,6 +689,37 @@ export function DoctorHome() {
                         >
                           {updatingId === b.id ? 'جاري التحديث…' : 'تم الكشف'}
                         </Button>
+
+                        {confirmCancelId === b.id ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              disabled={updatingId === b.id}
+                              onClick={() => handleCancelBooking(b.id)}
+                            >
+                              {updatingId === b.id ? 'جاري الإلغاء…' : 'تأكيد الإلغاء'}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              disabled={updatingId === b.id}
+                              onClick={() => setConfirmCancelId(null)}
+                            >
+                              تراجع
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={updatingId === b.id}
+                            onClick={() => setConfirmCancelId(b.id)}
+                          >
+                            <XCircleIcon className="h-4 w-4 text-error" aria-hidden="true" />
+                            إلغاء الحجز
+                          </Button>
+                        )}
 
                         <Button variant="accent" to={`/doctor/case/${b.id}`}>
                           ابدأ الكشف
@@ -683,12 +747,13 @@ export function DoctorHome() {
             className="flex items-center gap-2 text-2xl font-bold text-ink"
           >
             <FileTextIcon className="h-6 w-6 text-primary" aria-hidden="true" />
-            سجل التشخيصات
+            سجل الحالات التي تم الكشف عليها
           </h2>
 
-          {myCases.length === 0 ? (
+          {examinedBookings.length === 0 ? (
             <p className="mt-4 text-ink-soft">
-              لسه ما سجلتش تشخيصات. بعد الكشف وتأكيد التشخيص هتظهر هنا.
+              لم يتم تسجيل حالات كشف مكتملة بعد. عند الضغط على «تم الكشف» أو تأكيد
+              الكشف ستظهر الحالات هنا.
             </p>
           ) : (
             <div className="mt-4 overflow-x-auto">
@@ -699,52 +764,56 @@ export function DoctorHome() {
                       الطفل
                     </th>
                     <th scope="col" className="py-2 pe-4 text-start font-semibold">
-                      التاريخ
+                      ولي الأمر
                     </th>
                     <th scope="col" className="py-2 pe-4 text-start font-semibold">
-                      التشخيص
+                      موعد الكشف
                     </th>
                     <th scope="col" className="py-2 pe-4 text-start font-semibold">
-                      المتخصص المتابع
+                      الحالة
                     </th>
                     <th scope="col" className="py-2 text-start font-semibold">
-                      الروشتة
+                      التفاصيل
                     </th>
                   </tr>
                 </thead>
 
                 <tbody>
-                  {myCases.map((c) => (
+                  {examinedBookings.map((c) => (
                     <tr key={c.id} className="border-b border-line/60 last:border-0">
                       <td className="py-3 pe-4 font-bold text-ink">
                         {c.childName}
                         <span className="block text-sm font-normal text-ink-soft">
-                          {ageText(c.childBirth)}
+                          {ageText(c.childBirthDate)}
                         </span>
                       </td>
 
                       <td className="py-3 pe-4 text-ink-soft">
-                        {longDate(c.createdAt.slice(0, 10))}
-                      </td>
-
-                      <td className="py-3 pe-4">
-                        {c.confirmed ? (
-                          <span className="rounded-full bg-success-tint px-3 py-1 text-sm font-bold text-success-ink">
-                            {conditionLabel(c.condition)}
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-cream px-3 py-1 text-sm font-bold text-ink-soft">
-                            لم يتأكد التشخيص
+                        {c.parentName}
+                        {c.parentPhone && (
+                          <span dir="ltr" className="block text-xs">
+                            {c.parentPhone}
                           </span>
                         )}
                       </td>
 
                       <td className="py-3 pe-4 text-ink-soft">
-                        {c.specialistName ?? '—'}
+                        {longDate(c.date)} — {c.slot}
                       </td>
 
-                      <td className="py-3 text-ink-soft">
-                        {c.prescription ? c.prescription.name : '—'}
+                      <td className="py-3 pe-4">
+                        <span className="rounded-full bg-success-tint px-3 py-1 text-sm font-bold text-success-ink">
+                          تم الكشف
+                        </span>
+                      </td>
+
+                      <td className="py-3">
+                        <Link
+                          to={`/doctor/case/${c.id}`}
+                          className="text-sm font-bold text-primary hover:underline"
+                        >
+                          عرض التفاصيل
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -758,8 +827,7 @@ export function DoctorHome() {
               className="h-5 w-5 text-primary"
               aria-hidden="true"
             />
-            بعد تأكيد التشخيص، الطفل بيتحوّل للمتخصص اللي اخترته، وبتظهر الروشتة
-            في بروفايل ولي الأمر.
+            تُحدَّث الحالات هنا تلقائيًا عند تأكيد الكشف في العيادة.
           </p>
         </section>
       </main>

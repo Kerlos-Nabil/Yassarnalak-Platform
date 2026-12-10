@@ -66,12 +66,7 @@ export function SpecialistDashboard() {
       }
       if (chRes.status === 'fulfilled') {
         const mapped: ChildCase[] = (chRes.value ?? []).map((c) => {
-          const difficulty: DifficultyKey =
-            c.learningDifficulty === 'dysgraphia' ||
-            c.learningDifficulty === 'dyscalculia' ||
-            c.learningDifficulty === 'attention'
-              ? c.learningDifficulty
-              : 'dyslexia';
+          const difficulty: DifficultyKey = 'dyslexia';
           const mastery = Math.min(100, c.points ?? 0);
           return {
             id: c.id,

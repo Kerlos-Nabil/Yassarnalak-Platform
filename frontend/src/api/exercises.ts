@@ -13,9 +13,6 @@ export enum ExerciseStatus {
 export enum LearningDifficulty {
   Unknown = 'unknown',
   Dyslexia = 'dyslexia',
-  Dysgraphia = 'dysgraphia',
-  Dyscalculia = 'dyscalculia',
-  Attention = 'attention',
 }
 
 export enum SkillLevel {

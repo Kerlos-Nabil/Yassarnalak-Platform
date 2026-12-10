@@ -46,8 +46,8 @@ interface RegisterParentInput extends RegisterBaseInput {
   relationType: string | null;
 }
 
- interface RegisterDoctorInput extends RegisterBaseInput {
-  specialty?: string;
+interface RegisterDoctorInput extends RegisterBaseInput {
+  specialty: string;
   clinicName: string | null;
 }
 

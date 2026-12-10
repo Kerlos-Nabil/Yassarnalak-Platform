@@ -34,6 +34,7 @@ import {
   governorateNames,
   governorates,
   roleOptions,
+  specialties,
 } from '../data/signup';
 
 const roleIcons: Record<Role, React.ReactNode> = {
@@ -41,8 +42,6 @@ const roleIcons: Record<Role, React.ReactNode> = {
   doctor: <StethoscopeIcon className="h-7 w-7" aria-hidden="true" />,
   specialist: <UserRoundCheckIcon className="h-7 w-7" aria-hidden="true" />,
 };
-
-const stepTitles = ['نوع الحساب', 'بياناتك', 'التوثيق'];
 
 interface FormState {
   name: string;
@@ -61,11 +60,8 @@ interface FormState {
   birthCert: File | null;
 
   // Doctor / specialist
-  licenseNo: string;
+  specialty: string;
   workplace: string;
-  licenseFile: File | null;
-  degreeFile: File | null;
-  idFile: File | null;
 }
 
 const initial: FormState = {
@@ -83,11 +79,8 @@ const initial: FormState = {
   childBirth: '',
   birthCert: null,
 
-  licenseNo: '',
+  specialty: '',
   workplace: '',
-  licenseFile: null,
-  degreeFile: null,
-  idFile: null,
 };
 
 export function SignUp() {
@@ -97,6 +90,12 @@ export function SignUp() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const stepTitles = [
+    'نوع الحساب',
+    'بياناتك',
+    role === 'parent' ? 'التوثيق' : 'التخصص',
+  ];
 
   const areas = useMemo(
     () => governorates[form.governorate] ?? [],
@@ -170,24 +169,8 @@ export function SignUp() {
     }
 
     if (s === 2 && role && role !== 'parent') {
-      if (form.licenseNo.trim().length < 4) {
-        e.licenseNo = 'اكتب رقم الترخيص / القيد';
-      }
-
-      if (form.workplace.trim().length < 3) {
-        e.workplace = 'اكتب اسم العيادة أو المركز';
-      }
-
-      if (!form.licenseFile) {
-        e.licenseFile = 'ارفع إثبات مزاولة المهنة';
-      }
-
-      if (!form.degreeFile) {
-        e.degreeFile = 'ارفع الشهادة العلمية';
-      }
-
-      if (!form.idFile) {
-        e.idFile = 'ارفع صورة البطاقة الشخصية';
+      if (!form.specialty) {
+        e.specialty = 'اختر التخصص';
       }
     }
 
@@ -229,13 +212,11 @@ export function SignUp() {
           pro:
             role !== 'parent'
               ? {
-                  licenseNo: form.licenseNo.trim(),
-                  workplace: form.workplace.trim(),
-                  documents: [
-                    form.licenseFile?.name,
-                    form.degreeFile?.name,
-                    form.idFile?.name,
-                  ].filter(Boolean) as string[],
+                  specialty: form.specialty,
+                  workplace:
+                    role === 'doctor'
+                      ? form.workplace.trim() || undefined
+                      : undefined,
                 }
               : undefined,
         });
@@ -317,7 +298,7 @@ export function SignUp() {
               </p>
 
               <p className="mt-1 text-sm text-ink-soft">
-                المستندات بتتشاف بس من فريق المراجعة، ومش بتتعرض لأي
+                بياناتك ومستنداتك بتتشاف بس من فريق المراجعة، ومش بتتعرض لأي
                 مستخدم تاني.
               </p>
             </div>
@@ -347,7 +328,7 @@ export function SignUp() {
 
               <p className="mx-auto mt-3 max-w-[460px] text-ink-soft">
                 {needsReview
-                  ? 'فريق المراجعة هيتأكد من مستنداتك خلال 48 ساعة، وهنبعتلك إشعار أول ما الحساب يتفعّل بشارة التوثيق.'
+                  ? 'فريق المراجعة هيراجع طلبك وبياناتك خلال 48 ساعة، وهنبعتلك إشعار أول ما الحساب يتفعّل بشارة التوثيق.'
                   : 'تم إنشاء حسابك بنجاح. تقدر دلوقتي تدخل حسابك وتكمل استخدام المنصة.'}
               </p>
 
@@ -431,8 +412,7 @@ export function SignUp() {
                       </h2>
 
                       <p className="mt-1 text-ink-soft">
-                        اختار نوع الحساب، وعلى أساسه هنطلب منك المستند
-                        المناسب.
+                        اختار نوع الحساب، وعلى أساسه هنطلب منك البيانات المناسبة.
                       </p>
 
                       <div
@@ -724,106 +704,49 @@ export function SignUp() {
                       <div>
                         <h2 className="text-2xl font-bold text-ink">
                           {role === 'doctor'
-                            ? 'إثبات إنك دكتور'
-                            : 'إثبات إنك أخصائي'}
+                            ? 'بيانات الطبيب والتخصص'
+                            : 'بيانات الأخصائي والتخصص'}
                         </h2>
 
                         <p className="mt-1 text-ink-soft">
-                          بعد مراجعة المستندات بتاخد شارة "موثّق" ويظهر
-                          ملفك للأهالي.
+                          اختر تخصصك المهني لإتمام التسجيل ومراجعة حسابك من الإدارة.
                         </p>
                       </div>
 
                       <Field
-                        id="licenseNo"
-                        label={
-                          role === 'doctor'
-                            ? 'رقم القيد بالنقابة'
-                            : 'رقم الترخيص'
-                        }
-                        error={errors.licenseNo}
+                        id="specialty"
+                        label="التخصص"
+                        error={errors.specialty}
                       >
-                        <input
-                          id="licenseNo"
-                          dir="ltr"
-                          className={`${inputClass} text-end`}
-                          value={form.licenseNo}
-                          onChange={(e) => set('licenseNo', e.target.value)}
-                        />
-                      </Field>
-
-                      <Field
-                        id="workplace"
-                        label="العيادة / المركز"
-                        error={errors.workplace}
-                      >
-                        <input
-                          id="workplace"
+                        <select
+                          id="specialty"
                           className={inputClass}
-                          value={form.workplace}
-                          onChange={(e) => set('workplace', e.target.value)}
-                        />
+                          value={form.specialty}
+                          onChange={(e) => set('specialty', e.target.value)}
+                        >
+                          <option value="">اختر التخصص</option>
+                          {specialties.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
                       </Field>
 
-                      <div>
-                        <FileDrop
-                          id="licenseFile"
-                          label={
-                            role === 'doctor'
-                              ? 'كارنيه النقابة أو ترخيص مزاولة المهنة'
-                              : 'ترخيص مزاولة المهنة'
-                          }
-                          file={form.licenseFile}
-                          onChange={(f) => set('licenseFile', f)}
-                        />
-
-                        {errors.licenseFile && (
-                          <p
-                            role="alert"
-                            className="mt-1.5 text-sm font-semibold text-error"
-                          >
-                            {errors.licenseFile}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <FileDrop
-                          id="degreeFile"
-                          label="الشهادة العلمية"
-                          hint="بكالوريوس / ماجستير / دبلومة"
-                          file={form.degreeFile}
-                          onChange={(f) => set('degreeFile', f)}
-                        />
-
-                        {errors.degreeFile && (
-                          <p
-                            role="alert"
-                            className="mt-1.5 text-sm font-semibold text-error"
-                          >
-                            {errors.degreeFile}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <FileDrop
-                          id="idFile"
-                          label="صورة البطاقة الشخصية"
-                          hint="للتأكد إن الاسم مطابق للمستندات"
-                          file={form.idFile}
-                          onChange={(f) => set('idFile', f)}
-                        />
-
-                        {errors.idFile && (
-                          <p
-                            role="alert"
-                            className="mt-1.5 text-sm font-semibold text-error"
-                          >
-                            {errors.idFile}
-                          </p>
-                        )}
-                      </div>
+                      {role === 'doctor' && (
+                        <Field
+                          id="workplace"
+                          label="العيادة / المركز (اختياري)"
+                          error={errors.workplace}
+                        >
+                          <input
+                            id="workplace"
+                            className={inputClass}
+                            value={form.workplace}
+                            onChange={(e) => set('workplace', e.target.value)}
+                          />
+                        </Field>
+                      )}
                     </div>
                   )}
                 </motion.div>

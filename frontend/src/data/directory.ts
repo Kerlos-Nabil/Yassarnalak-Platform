@@ -16,7 +16,7 @@ export function userToProfessional(u: User): Professional {
     reviews: null,
     years: null,
     bio: 'لم يضف الدكتور نبذة تعريفية بعد.',
-    qualifications: [`رقم القيد / الترخيص: ${u.pro?.licenseNo ?? ''}`],
+    qualifications: u.pro?.specialty ? [u.pro.specialty] : [],
     workDays: u.role === 'doctor' ? [0, 1, 2, 3, 4] : [],
     slots: u.role === 'doctor' ? ['4:00 م', '5:00 م', '6:00 م', '7:00 م'] : [],
     sample: false

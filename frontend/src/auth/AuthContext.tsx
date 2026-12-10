@@ -32,9 +32,8 @@ export interface ChildInfo {
 }
 
 export interface ProInfo {
-  licenseNo: string;
-  workplace: string;
-  documents: string[];
+  specialty: string;
+  workplace?: string;
 }
 
 export interface User {
@@ -338,6 +337,7 @@ export function AuthProvider({
             phoneNumber,
             governorate: input.governorate,
             area: input.area,
+            specialty: input.pro?.specialty.trim() || '',
             clinicName: input.pro?.workplace?.trim() || null,
           });
         } else {
@@ -348,7 +348,8 @@ export function AuthProvider({
             phoneNumber,
             governorate: input.governorate,
             area: input.area,
-            specialization: 'أخصائي صعوبات تعلم',
+            specialization:
+              input.pro?.specialty.trim() || 'أخصائي صعوبات تعلم',
           });
         }
 

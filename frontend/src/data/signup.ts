@@ -2,8 +2,8 @@ export type Role = 'parent' | 'doctor' | 'specialist';
 
 export const roleOptions: { id: Role; title: string; hint: string; proof: string }[] = [
   { id: 'parent', title: 'ولي أمر', hint: 'أبحث عن دعم لطفلي وأتابع تقدّمه', proof: 'شهادة ميلاد الطفل' },
-  { id: 'doctor', title: 'دكتور', hint: 'أكشف على الحالات وأؤكد التشخيص', proof: 'إثبات مزاولة المهنة' },
-  { id: 'specialist', title: 'أخصائي متابعة', hint: 'أتابع تقدّم الأطفال بعد التشخيص', proof: 'شهادات الأخصائي' }
+  { id: 'doctor', title: 'دكتور', hint: 'أكشف على الحالات وأؤكد التشخيص', proof: 'التخصص والعيادة' },
+  { id: 'specialist', title: 'أخصائي متابعة', hint: 'أتابع تقدّم الأطفال بعد التشخيص', proof: 'التخصص المهني' }
 ];
 
 export const governorates: Record<string, string[]> = {
@@ -34,6 +34,12 @@ export const governorates: Record<string, string[]> = {
 
 export const governorateNames = Object.keys(governorates);
 
- 
+export const specialties = [
+  'طب أطفال / مخ وأعصاب',
+  'أخصائي صعوبات تعلم',
+  'أخصائي تخاطب',
+  'أخصائي نفسي',
+  'تربية خاصة',
+];
 
 export const maxFileMb = 5;

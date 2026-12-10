@@ -64,6 +64,10 @@ export function ExerciseStudio() {
                 template={studio.template}
                 templatesLoading={studio.templatesLoading}
                 templateLoading={studio.templateLoading}
+                managedChildren={studio.managedChildren}
+                childrenLoading={studio.childrenLoading}
+                selectedChildIds={studio.selectedChildIds}
+                onToggleChild={studio.toggleChildId}
                 errors={studio.errors}
                 onSelectTemplate={studio.selectTemplate}
                 onUpdate={studio.update}

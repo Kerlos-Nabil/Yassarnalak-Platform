@@ -426,9 +426,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AudioSource,
   exercisesApi,
+  LearningDifficulty,
   SkillLevel,
   type CreateExerciseDto,
 } from '../api/exercises';
+import { childrenApi } from '../api/children';
+import { assignmentsApi } from '../api/leaderboard';
 
 import {
   exerciseTemplatesApi,
@@ -471,6 +474,7 @@ function draftFromTemplate(
     options,
     correctId: options[0]?.id ?? '',
     difficulty: base?.difficulty ?? 'easy',
+    learningDifficulty: base?.learningDifficulty ?? LearningDifficulty.Dyslexia,
     audioFile: null,
     audioFileId: null,
   };
@@ -479,7 +483,7 @@ function draftFromTemplate(
 function validate(
   draft: ExerciseDraft,
   template: ExerciseTemplateDto | null,
-  requireAudio: boolean
+  _requireAudio: boolean
 ): DraftErrors {
   const errors: DraftErrors = {};
 
@@ -522,8 +526,8 @@ function validate(
     }
   }
 
-  if (requireAudio && !draft.audioFile) {
-    errors.audioFile = 'ارفع ملفًا صوتيًا قبل نشر التمرين.';
+  if (!draft.learningDifficulty) {
+    errors.learningDifficulty = 'اختاري صعوبة التعلّم.';
   }
 
   if (draft.audioFile) {
@@ -555,6 +559,7 @@ function buildPayload(draft: ExerciseDraft): CreateExerciseDto {
   return {
     templateId: draft.templateId,
     title: draft.title.trim(),
+    learningDifficulty: draft.learningDifficulty,
     level: mapDifficulty(draft.difficulty),
     questions: [
       {
@@ -590,12 +595,49 @@ export function useStudioForm() {
     options: [],
     correctId: '',
     difficulty: 'easy',
+    learningDifficulty: LearningDifficulty.Dyslexia,
     audioFile: null,
     audioFileId: null,
   });
 
   const [templatesLoading, setTemplatesLoading] = useState(true);
   const [templateLoading, setTemplateLoading] = useState(false);
+
+  const [managedChildren, setManagedChildren] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
+  const [childrenLoading, setChildrenLoading] = useState(true);
+  const [selectedChildIds, setSelectedChildIds] = useState<string[]>([]);
+  const [requireChildren, setRequireChildren] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    childrenApi
+      .getManagedChildren()
+      .then((children) => {
+        if (!active) return;
+        setManagedChildren(
+          children.map((c) => ({ id: c.id, name: c.name || c.username }))
+        );
+      })
+      .catch(() => {
+        if (active) setManagedChildren([]);
+      })
+      .finally(() => {
+        if (active) setChildrenLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const toggleChildId = (childId: string) => {
+    setSelectedChildIds((prev) =>
+      prev.includes(childId)
+        ? prev.filter((id) => id !== childId)
+        : [...prev, childId]
+    );
+  };
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [showErrors, setShowErrors] = useState(false);
   const [requireAudio, setRequireAudio] = useState(false);
@@ -659,7 +701,16 @@ export function useStudioForm() {
     [draft, template, requireAudio]
   );
 
-  const visibleErrors: DraftErrors = showErrors ? errors : {};
+  const visibleErrors: DraftErrors = useMemo(() => {
+    if (!showErrors) return {};
+    if (requireChildren && selectedChildIds.length === 0) {
+      return {
+        ...errors,
+        selectedChildren: 'اختاري طفلًا واحدًا على الأقل لتعيين التمرين عند النشر.',
+      };
+    }
+    return errors;
+  }, [showErrors, errors, requireChildren, selectedChildIds.length]);
 
   const update = (patch: Partial<ExerciseDraft>) => {
     setDraft((current) => {
@@ -777,6 +828,7 @@ export function useStudioForm() {
   const saveDraft = async () => {
     setShowErrors(true);
     setRequireAudio(false);
+    setRequireChildren(false);
     setErrorMessage(null);
 
     const validationErrors = validate(draft, template, false);
@@ -798,11 +850,16 @@ export function useStudioForm() {
   const publish = async () => {
     setShowErrors(true);
     setRequireAudio(true);
+    setRequireChildren(true);
     setErrorMessage(null);
 
     const validationErrors = validate(draft, template, true);
 
-    if (!template || Object.keys(validationErrors).length > 0) {
+    if (
+      !template ||
+      Object.keys(validationErrors).length > 0 ||
+      selectedChildIds.length === 0
+    ) {
       return;
     }
 
@@ -812,8 +869,15 @@ export function useStudioForm() {
       await uploadSelectedAudio(id);
 
       await exercisesApi.publishExercise(id, {
-        audioSource: AudioSource.Upload,
+        audioSource:
+          draft.audioFile || draft.audioFileId
+            ? AudioSource.Upload
+            : AudioSource.None,
       });
+
+      if (selectedChildIds.length > 0) {
+        await assignmentsApi.assign(id, selectedChildIds);
+      }
 
       setSaveState('published');
     } catch (error) {
@@ -828,6 +892,10 @@ export function useStudioForm() {
     template,
     templatesLoading,
     templateLoading,
+    managedChildren,
+    childrenLoading,
+    selectedChildIds,
+    toggleChildId,
     errors: visibleErrors,
     hasErrors: showErrors && Object.keys(errors).length > 0,
     saveState,

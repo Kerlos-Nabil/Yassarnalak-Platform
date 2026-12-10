@@ -26,6 +26,13 @@ public class ChildRepository : IChildRepository
             .OrderBy(c => c.FullName)
             .ToListAsync(cancellationToken);
 
+    public Task<List<Child>> GetManagedBySpecialistAsync(string specialistId, CancellationToken cancellationToken = default) =>
+        _context.Children
+            .AsNoTracking()
+            .Where(c => c.IsActive && _context.Assignments.Any(a => a.ChildId == c.Id && a.Exercise.SpecialistId == specialistId))
+            .OrderBy(c => c.FullName)
+            .ToListAsync(cancellationToken);
+
     public Task<Child?> GetActiveOwnedByIdAsync(string childId, string parentId, CancellationToken cancellationToken = default) =>
         _context.Children
             .FirstOrDefaultAsync(c => c.Id == childId && c.ParentId == parentId && c.IsActive, cancellationToken);

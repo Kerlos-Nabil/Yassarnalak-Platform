@@ -342,9 +342,9 @@ public class Exercise
             Add("audioText", "The spoken text is required to publish.");
         }
 
-        if (questions.Count != MaxQuestions)
+        if (questions.Count < 1 || questions.Count > MaxQuestions)
         {
-            Add("questions", $"Exactly {MaxQuestions} questions are required to publish (found {questions.Count}).");
+            Add("questions", $"Between 1 and {MaxQuestions} questions are required to publish (found {questions.Count}).");
         }
 
         for (var i = 0; i < questions.Count; i++)

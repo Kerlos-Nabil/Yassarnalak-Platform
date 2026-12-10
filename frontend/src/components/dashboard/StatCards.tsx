@@ -1,12 +1,12 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeftIcon } from 'lucide-react';
 import { statCards } from '../../data/dashboard';
+import type { StatCard } from '../../types/dashboard';
 
-export function StatCards() {
+export function StatCards({ cards = statCards }: { cards?: StatCard[] }) {
   return (
     <ul className="grid grid-cols-2 gap-5 xl:grid-cols-4">
-      {statCards.map((card) => {
+      {cards.map((card) => {
         const Icon = card.icon;
         return (
           <li

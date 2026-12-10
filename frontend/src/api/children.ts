@@ -58,6 +58,12 @@ export const childrenApi = {
     });
   },
 
+  getManagedChildren() {
+    return apiRequest<ChildDto[]>('/api/children/managed', {
+      method: 'GET',
+    });
+  },
+
   // #10 Get child details
   getChild(id: string) {
     return apiRequest<ChildDto>(

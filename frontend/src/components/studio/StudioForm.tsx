@@ -9,6 +9,7 @@ import { TemplatePicker } from './TemplatePicker';
 import { OptionsEditor } from './OptionsEditor';
 import { DifficultySelector } from './DifficultySelector';
 
+import { LearningDifficulty } from '../../api/exercises';
 import type { ExerciseTemplateDto } from '../../api/exerciseTemplates';
 
 import type {
@@ -23,6 +24,10 @@ interface StudioFormProps {
   template: ExerciseTemplateDto | null;
   templatesLoading: boolean;
   templateLoading: boolean;
+  managedChildren: Array<{ id: string; name: string }>;
+  childrenLoading: boolean;
+  selectedChildIds: string[];
+  onToggleChild: (id: string) => void;
   errors: DraftErrors;
   onSelectTemplate: (id: string) => void;
   onUpdate: (patch: Partial<ExerciseDraft>) => void;
@@ -59,6 +64,10 @@ export function StudioForm({
   template,
   templatesLoading,
   templateLoading,
+  managedChildren,
+  childrenLoading,
+  selectedChildIds,
+  onToggleChild,
   errors,
   onSelectTemplate,
   onUpdate,
@@ -112,6 +121,8 @@ export function StudioForm({
             جاري تحميل تفاصيل القالب...
           </p>
         )}
+
+        <FieldError message={errors.selectedChildren} />
       </div>
 
       <div className="p-6">
@@ -220,10 +231,37 @@ export function StudioForm({
 
         <div>
           <label
+            htmlFor="learning-difficulty"
+            className="mb-2 block text-base font-bold text-ink"
+          >
+            صعوبة التعلّم
+          </label>
+
+          <select
+            id="learning-difficulty"
+            value={draft.learningDifficulty}
+            onChange={(event) =>
+              onUpdate({
+                learningDifficulty: event.target.value as LearningDifficulty,
+              })
+            }
+            className={`${inputClass} border-line focus:border-primary focus:outline-none`}
+          >
+            <option value={LearningDifficulty.Dyslexia}>
+              عسر القراءة (Dyslexia)
+            </option>
+          </select>
+
+          <FieldError message={errors.learningDifficulty} />
+        </div>
+
+        <div>
+          <label
             htmlFor="audio-file"
             className="mb-2 block text-base font-bold text-ink"
           >
-            الملف الصوتي
+            الملف الصوتي{' '}
+            <span className="text-sm font-normal text-ink-soft">(اختياري)</span>
           </label>
 
           <label
@@ -238,7 +276,7 @@ export function StudioForm({
             <span className="min-w-0 flex-1 text-sm text-ink-soft">
               {draft.audioFile
                 ? draft.audioFile.name
-                : 'اختاري ملفًا صوتيًا من جهازك'}
+                : 'اختاري ملفًا صوتيًا أو اتركيه للنطق الآلي'}
             </span>
 
             <span className="shrink-0 text-sm font-semibold text-primary">
@@ -269,6 +307,50 @@ export function StudioForm({
 
           <FieldError message={errors.audioFile} />
         </div>
+      </div>
+
+      <div className="p-6">
+        <h2 className="text-base font-bold text-ink">
+          تعيين التمرين للأطفال{' '}
+          <span className="text-sm font-normal text-ink-soft">(مطلوب عند النشر)</span>
+        </h2>
+        <p className="mb-3 text-sm text-ink-soft">
+          اختاري الأطفال الذين سيصلهم هذا التمرين عند النشر.
+        </p>
+
+        {childrenLoading ? (
+          <p className="text-sm text-ink-soft">جاري تحميل قائمة الأطفال...</p>
+        ) : managedChildren.length === 0 ? (
+          <p className="text-sm text-ink-soft">
+            لا يوجد أطفال مسجلون تحت إشرافك حاليًا.
+          </p>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {managedChildren.map((child) => {
+              const checked = selectedChildIds.includes(child.id);
+              return (
+                <label
+                  key={child.id}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors ${
+                    checked
+                      ? 'border-primary bg-primary/5 text-primary'
+                      : 'border-line bg-white text-ink hover:border-primary/50'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onToggleChild(child.id)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>{child.name}</span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+
+        <FieldError message={errors.selectedChildren} />
       </div>
     </form>
   );

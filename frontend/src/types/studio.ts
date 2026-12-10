@@ -1,5 +1,6 @@
  
 import type { LucideIcon } from 'lucide-react';
+import type { LearningDifficulty } from '../api/exercises';
 
 // export type TemplateId =
 //   | 'spelling'
@@ -44,13 +45,14 @@ export interface ExerciseDraft {
   options: AnswerDraft[];
   correctId: string;
   difficulty: DifficultyLevel;
+  learningDifficulty: LearningDifficulty;
   audioFile: File | null;
   audioFileId: string | null;
 }
 
 export type DraftErrors = Partial<
   Record<
-    'title' | 'question' | 'audioText' | 'options' | 'audioFile',
+    'title' | 'question' | 'audioText' | 'options' | 'audioFile' | 'learningDifficulty' | 'selectedChildren',
     string
   >
 >;

@@ -1,6 +1,12 @@
  
-import { useState } from 'react';
-import { MessageSquareTextIcon, PlusIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  BookOpenIcon,
+  MessageSquareTextIcon,
+  PencilIcon,
+  PlusIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { SpecialistLayout } from '../components/dashboard/SpecialistLayout';
 import { StatCards } from '../components/dashboard/StatCards';
 import { CaseloadTable } from '../components/dashboard/CaseloadTable';
@@ -12,6 +18,10 @@ import { useAuth } from '../auth/AuthContext';
 import { usePlatform } from '../store/platform';
 import { conditionLabel, severityLabels } from '../data/conditions';
 import { ageText, longDate } from '../utils/dates';
+import { exercisesApi, ExerciseStatus } from '../api/exercises';
+import { communityApi } from '../api/community';
+import { childrenApi } from '../api/children';
+import type { ChildCase, DifficultyKey, StatCard } from '../types/dashboard';
 
 export function SpecialistDashboard() {
   const { user } = useAuth();
@@ -23,8 +33,100 @@ export function SpecialistDashboard() {
 
   const greeting = `${user?.role === 'doctor' ? 'د. ' : ''}${user?.name.split(' ')[0] ?? ''}`;
 
-  const [selectedId, setSelectedId] = useState(caseload[0].id);
-  const selectedChild = caseload.find((c) => c.id === selectedId) ?? caseload[0];
+  const [managedCases, setManagedCases] = useState<ChildCase[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const selectedChild =
+    managedCases.find((c) => c.id === selectedId) ??
+    managedCases[0] ??
+    caseload[0];
+
+  const [publishedCount, setPublishedCount] = useState(0);
+  const [draftCount, setDraftCount] = useState(0);
+  const [openQuestionsCount, setOpenQuestionsCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      exercisesApi.getExercises({ page: 1, pageSize: 50 }),
+      communityApi.getOpenQuestions('', 1, 1),
+      childrenApi.getManagedChildren(),
+    ]).then(([exRes, qRes, chRes]) => {
+      if (!active) return;
+      if (exRes.status === 'fulfilled') {
+        const items = exRes.value?.items ?? [];
+        setPublishedCount(
+          items.filter((e) => e.status === ExerciseStatus.Published).length
+        );
+        setDraftCount(
+          items.filter((e) => e.status === ExerciseStatus.Draft).length
+        );
+      }
+      if (qRes.status === 'fulfilled') {
+        setOpenQuestionsCount(qRes.value?.totalCount ?? 0);
+      }
+      if (chRes.status === 'fulfilled') {
+        const mapped: ChildCase[] = (chRes.value ?? []).map((c) => {
+          const difficulty: DifficultyKey =
+            c.learningDifficulty === 'dysgraphia' ||
+            c.learningDifficulty === 'dyscalculia' ||
+            c.learningDifficulty === 'attention'
+              ? c.learningDifficulty
+              : 'dyslexia';
+          const mastery = Math.min(100, c.points ?? 0);
+          return {
+            id: c.id,
+            nickname: c.name || c.username,
+            ageGroup: c.ageText || 'غير محدد',
+            difficulty,
+            lastActivity: 'نشط',
+            mastery,
+            status: 'progressing',
+            progress: [{ label: 'أسبوع ١', score: mastery }],
+            weakAreas: [],
+          };
+        });
+        setManagedCases(mapped);
+        if (mapped.length > 0) {
+          setSelectedId(mapped[0].id);
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const realStatCards: StatCard[] = [
+    {
+      id: 'published',
+      label: 'تمارين منشورة',
+      value: String(publishedCount),
+      note: 'جاهزة للتكليف',
+      icon: BookOpenIcon,
+    },
+    {
+      id: 'drafts',
+      label: 'مسودات التمارين',
+      value: String(draftCount),
+      note: 'أكمل النشر من الاستوديو',
+      icon: PencilIcon,
+      isActionable: draftCount > 0,
+    },
+    {
+      id: 'questions',
+      label: 'أسئلة الأهالي المفتوحة',
+      value: String(openQuestionsCount),
+      note: 'بانتظار الرد',
+      icon: MessageSquareTextIcon,
+    },
+    {
+      id: 'referred',
+      label: 'الحالات المحوّلة',
+      value: String(referred.length),
+      note: 'من الأطباء',
+      icon: UsersIcon,
+    },
+  ];
 
   return (
     <SpecialistLayout>
@@ -36,7 +138,7 @@ export function SpecialistDashboard() {
             </h1>
 
             <p className="text-base text-ink-soft">
-              لديك ٧ تمارين بانتظار التكليف، وطفلان يحتاجان متابعة هذا الأسبوع.
+              لديك {publishedCount} تمارين منشورة، و{draftCount} مسودات، و{openQuestionsCount} أسئلة مفتوحة من الأهالي.
             </p>
           </div>
 
@@ -113,17 +215,10 @@ export function SpecialistDashboard() {
           )}
         </section>
 
-        <p
-          role="note"
-          className="rounded-2xl bg-notice px-4 py-3 text-base font-semibold text-warning-ink"
-        >
-          البيانات المعروضة (الأطفال والأرقام) تجريبية للعرض فقط، وهتتبدل ببيانات حالاتك الفعلية بعد ربط الـ backend.
-        </p>
-
-        <StatCards />
+        <StatCards cards={realStatCards} />
 
         <CaseloadTable
-          cases={caseload}
+          cases={managedCases}
           selectedId={selectedId}
           onSelect={setSelectedId}
         />

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ExerciseHeader } from '../components/exercise/ExerciseHeader';
@@ -20,6 +20,7 @@ export function ChildExercise() {
 
   const [submission, setSubmission] = useState<SubmitAssignmentResult | null>(null);
   const [submittingTask, setSubmittingTask] = useState(false);
+  const [submissionError, setSubmissionError] = useState('');
   const submittedRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -27,17 +28,23 @@ export function ChildExercise() {
     if (submittedRef.current === assignmentId) return;
     submittedRef.current = assignmentId;
     setSubmittingTask(true);
+    setSubmissionError('');
     assignmentsApi
       .submit(assignmentId)
       .then((res) => setSubmission(res))
-      .catch(() => {
-        submittedRef.current = null;
+      .catch((err) => {
+        setSubmissionError(
+          err instanceof Error
+            ? err.message
+            : 'تعذر حفظ نتيجة المهمة على السيرفر.'
+        );
       })
       .finally(() => setSubmittingTask(false));
   }, [exercise.isFinished, assignmentId]);
 
   const handleRestart = () => {
     setSubmission(null);
+    setSubmissionError('');
     submittedRef.current = null;
     exercise.restart();
   };
@@ -54,6 +61,7 @@ export function ChildExercise() {
           streak={submission?.currentStreak ?? null}
           awardedServerPoints={submission?.pointsAwarded ?? null}
           submittingTask={submittingTask}
+          submissionError={submissionError || null}
           onNext={handleRestart}
           onRestart={handleRestart} /> :
 

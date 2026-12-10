@@ -20,4 +20,6 @@ public interface IExerciseRepository
         int page,
         int pageSize,
         CancellationToken cancellationToken = default);
+
+    Task RemoveAsync(Exercise exercise, CancellationToken cancellationToken = default);
 }

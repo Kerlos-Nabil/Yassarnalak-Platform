@@ -21,10 +21,10 @@ export const specialistProfile = {
 
 export const sidebarItems: SidebarItem[] = [
 { label: 'الرئيسية', icon: HouseIcon, to: '/dashboard' },
-{ label: 'الأطفال المرتبطون', icon: UsersIcon, href: '#caseload' },
+{ label: 'الأطفال المرتبطون', icon: UsersIcon, to: '/dashboard#caseload' },
 { label: 'استوديو التمارين', icon: PencilRulerIcon, to: '/studio' },
-{ label: 'مكتبة التمارين', icon: LibraryIcon, href: '#' },
-{ label: 'التقييمات', icon: ClipboardCheckIcon, href: '#' },
+{ label: 'مكتبة التمارين', icon: LibraryIcon, to: '/specialist/exercises' },
+{ label: 'التقييمات', icon: ClipboardCheckIcon, to: '/specialist/evaluations' },
 { label: 'الأسئلة', icon: CircleHelpIcon, to: '/specialist/questions' },
 { label: 'لوحة المتصدرين', icon: TrophyIcon, to: '/leaderboard' }];
 

@@ -80,6 +80,12 @@ public class ChildService : IChildService
         return children.Select(ToDto).ToList();
     }
 
+    public async Task<List<ChildDto>> GetManagedChildrenAsync(string specialistId, CancellationToken cancellationToken = default)
+    {
+        var children = await _children.GetManagedBySpecialistAsync(specialistId, cancellationToken);
+        return children.Select(ToDto).ToList();
+    }
+
     // #10 Child details
     public async Task<ChildDto> GetChildAsync(string id, CancellationToken cancellationToken = default)
     {

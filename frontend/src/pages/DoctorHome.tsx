@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+ 
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import {
   CalendarCheckIcon,
   CheckCircle2Icon,
   ClipboardListIcon,
   ClockIcon,
   FileTextIcon,
+  KeyRoundIcon,
   PhoneIcon,
   SettingsIcon,
   UserRoundCheckIcon,
   UsersIcon,
 } from 'lucide-react';
+
+import { Navigate } from 'react-router-dom';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
 import { inputClass } from '../components/signup/Field';
@@ -30,6 +34,7 @@ import { ageText, longDate } from '../utils/dates';
 import { toArabicDigits } from '../utils/numbers';
 
 const card = 'rounded-card border border-line bg-surface p-6 shadow-soft';
+
 const dayOptions = [
   { id: 0, label: 'الأحد' },
   { id: 1, label: 'الإثنين' },
@@ -41,7 +46,7 @@ const dayOptions = [
 ];
 
 export function DoctorHome() {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const { cases } = usePlatform();
 
   const [summary, setSummary] = useState<DoctorDashboardSummary>({
@@ -50,6 +55,7 @@ export function DoctorHome() {
     cancelledCount: 0,
     totalCount: 0,
   });
+
   const [statusFilter, setStatusFilter] = useState<BookingStatus | ''>('confirmed');
   const [dateFilter, setDateFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -72,28 +78,36 @@ export function DoctorHome() {
   const loadBookingsAndSummary = useCallback(async () => {
     setLoading(true);
     setError('');
+
     try {
       const [sum, list] = await Promise.all([
         bookingsApi.getDoctorSummary(),
         bookingsApi.getDoctorBookings(statusFilter, dateFilter, page, 12),
       ]);
+
       setSummary(sum);
       setBookingsPage(list);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'تعذر تحميل الحجوزات.');
+      if (err instanceof ApiError && err.status === 403) {
+        await refreshProfile().catch(() => null);
+        setError('حسابك غير معتمد بعد. يرجى انتظار موافقة الإدارة قبل الوصول للحجوزات.');
+      } else {
+        setError(err instanceof ApiError ? err.message : 'تعذر تحميل الحجوزات.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, dateFilter, page]);
+  }, [statusFilter, dateFilter, page, refreshProfile]);
 
   useEffect(() => {
-    if (user?.role === 'doctor') {
+    if (user?.role === 'doctor' && user.status === 'approved') {
       loadBookingsAndSummary();
     }
   }, [user, loadBookingsAndSummary]);
 
   useEffect(() => {
-    if (!showSchedule || user?.role !== 'doctor') return;
+    if (!showSchedule || user?.role !== 'doctor' || user.status !== 'approved') return;
+
     doctorsApi
       .getMySchedule()
       .then((doc) => {
@@ -105,11 +119,14 @@ export function DoctorHome() {
         setBio(doc.bio ?? '');
       })
       .catch(() => {
-        /* ignore */
+        // Ignore schedule loading errors here.
       });
   }, [showSchedule, user]);
 
   if (!user) return null;
+  if (user.role === 'doctor' && user.status !== 'approved') {
+    return <Navigate to="/pending" replace />;
+  }
 
   const myCases = cases
     .filter((c) => c.doctorId === user.id)
@@ -118,6 +135,7 @@ export function DoctorHome() {
   const handleMarkExamined = async (bookingId: string) => {
     setUpdatingId(bookingId);
     setError('');
+
     try {
       await bookingsApi.markExamined(bookingId);
       await loadBookingsAndSummary();
@@ -130,15 +148,18 @@ export function DoctorHome() {
 
   const toggleDay = (dayId: number) => {
     setWorkDays((prev) =>
-      prev.includes(dayId) ? prev.filter((d) => d !== dayId) : [...prev, dayId].sort()
+      prev.includes(dayId)
+        ? prev.filter((d) => d !== dayId)
+        : [...prev, dayId].sort()
     );
   };
 
-  const handleSaveSchedule = async (e: React.FormEvent) => {
+  const handleSaveSchedule = async (e: FormEvent) => {
     e.preventDefault();
     setSavingSchedule(true);
     setScheduleNotice('');
     setError('');
+
     try {
       const parsedSlots = slotsText
         .split(/[,،\n]+/)
@@ -153,6 +174,7 @@ export function DoctorHome() {
         clinicAddress: clinicAddress.trim() || null,
         bio: bio.trim() || null,
       });
+
       setScheduleNotice('تم حفظ مواعيد العيادة بنجاح.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'تعذر حفظ مواعيد العيادة.');
@@ -162,9 +184,21 @@ export function DoctorHome() {
   };
 
   const stats = [
-    { icon: <CalendarCheckIcon className="h-6 w-6" aria-hidden="true" />, value: summary.upcomingCount, label: 'حجوزات قادمة' },
-    { icon: <ClipboardListIcon className="h-6 w-6" aria-hidden="true" />, value: summary.examinedCount, label: 'حالات تم الكشف عليها' },
-    { icon: <CheckCircle2Icon className="h-6 w-6" aria-hidden="true" />, value: summary.totalCount, label: 'إجمالي الحجوزات' },
+    {
+      icon: <CalendarCheckIcon className="h-6 w-6" aria-hidden="true" />,
+      value: summary.upcomingCount,
+      label: 'حجوزات قادمة',
+    },
+    {
+      icon: <ClipboardListIcon className="h-6 w-6" aria-hidden="true" />,
+      value: summary.examinedCount,
+      label: 'حالات تم الكشف عليها',
+    },
+    {
+      icon: <CheckCircle2Icon className="h-6 w-6" aria-hidden="true" />,
+      value: summary.totalCount,
+      label: 'إجمالي الحجوزات',
+    },
   ];
 
   const bookings = bookingsPage?.items ?? [];
@@ -172,12 +206,18 @@ export function DoctorHome() {
   return (
     <div className="min-h-screen w-full bg-cream">
       <AccountHeader />
+
       <main className="mx-auto max-w-[1100px] space-y-6 px-6 py-10">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-4xl font-bold text-ink">مرحبًا، د. {user.name.split(' ')[0]}</h1>
-            <p className="text-ink-soft">تابع حجوزات عيادتك ومواعيد الكشف في مكان واحد.</p>
+            <h1 className="text-4xl font-bold text-ink">
+              مرحبًا، د. {user.name.split(' ')[0]}
+            </h1>
+            <p className="text-ink-soft">
+              تابع حجوزات عيادتك ومواعيد الكشف في مكان واحد.
+            </p>
           </div>
+
           <div className="flex flex-wrap gap-3">
             <Button
               type="button"
@@ -190,7 +230,15 @@ export function DoctorHome() {
               <SettingsIcon aria-hidden="true" />
               {showSchedule ? 'إخفاء إعدادات المواعيد' : 'إدارة مواعيد العيادة'}
             </Button>
-            <Button variant="secondary" to={`/doctors/${user.id}`}>شوف ملفك العام</Button>
+
+            <Button variant="secondary" to={`/doctors/${user.id}`}>
+              شوف ملفك العام
+            </Button>
+
+            <Button variant="secondary" to="/change-password">
+              <KeyRoundIcon className="me-2 h-4 w-4" aria-hidden="true" />
+              تغيير كلمة المرور
+            </Button>
           </div>
         </header>
 
@@ -198,7 +246,9 @@ export function DoctorHome() {
           {stats.map((s) => (
             <li key={s.label} className={card}>
               <span className="text-primary">{s.icon}</span>
-              <p className="mt-2 text-5xl font-bold text-ink">{toArabicDigits(s.value)}</p>
+              <p className="mt-2 text-5xl font-bold text-ink">
+                {toArabicDigits(s.value)}
+              </p>
               <p className="text-base text-ink-soft">{s.label}</p>
             </li>
           ))}
@@ -206,18 +256,27 @@ export function DoctorHome() {
 
         {showSchedule && (
           <section aria-labelledby="sched-title" className={card}>
-            <h2 id="sched-title" className="flex items-center gap-2 text-2xl font-bold text-ink">
+            <h2
+              id="sched-title"
+              className="flex items-center gap-2 text-2xl font-bold text-ink"
+            >
               <ClockIcon className="h-6 w-6 text-primary" aria-hidden="true" />
               إعدادات مواعيد العيادة
             </h2>
+
             {scheduleNotice && (
-              <p role="status" className="mt-4 rounded-2xl bg-success-tint px-4 py-3 text-sm font-bold text-success-ink">
+              <p
+                role="status"
+                className="mt-4 rounded-2xl bg-success-tint px-4 py-3 text-sm font-bold text-success-ink"
+              >
                 {scheduleNotice}
               </p>
             )}
+
             <form onSubmit={handleSaveSchedule} className="mt-5 space-y-4">
               <div>
                 <p className="mb-2 text-sm font-bold text-ink">أيام العمل</p>
+
                 <div className="flex flex-wrap gap-2">
                   {dayOptions.map((d) => (
                     <button
@@ -238,7 +297,12 @@ export function DoctorHome() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="sch-slots" className="mb-1 block text-sm font-bold text-ink">المواعيد المتاحة (افصل بفاصلة)</label>
+                  <label
+                    htmlFor="sch-slots"
+                    className="mb-1 block text-sm font-bold text-ink"
+                  >
+                    المواعيد المتاحة (افصل بفاصلة)
+                  </label>
                   <input
                     id="sch-slots"
                     className={inputClass}
@@ -247,8 +311,14 @@ export function DoctorHome() {
                     placeholder="4:00 م, 5:00 م, 6:00 م"
                   />
                 </div>
+
                 <div>
-                  <label htmlFor="sch-price" className="mb-1 block text-sm font-bold text-ink">سعر الكشف (ج.م)</label>
+                  <label
+                    htmlFor="sch-price"
+                    className="mb-1 block text-sm font-bold text-ink"
+                  >
+                    سعر الكشف (ج.م)
+                  </label>
                   <input
                     id="sch-price"
                     type="number"
@@ -258,8 +328,14 @@ export function DoctorHome() {
                     onChange={(e) => setPrice(e.target.value)}
                   />
                 </div>
+
                 <div>
-                  <label htmlFor="sch-clinic" className="mb-1 block text-sm font-bold text-ink">اسم العيادة / المركز</label>
+                  <label
+                    htmlFor="sch-clinic"
+                    className="mb-1 block text-sm font-bold text-ink"
+                  >
+                    اسم العيادة / المركز
+                  </label>
                   <input
                     id="sch-clinic"
                     className={inputClass}
@@ -267,8 +343,14 @@ export function DoctorHome() {
                     onChange={(e) => setClinicName(e.target.value)}
                   />
                 </div>
+
                 <div>
-                  <label htmlFor="sch-addr" className="mb-1 block text-sm font-bold text-ink">عنوان العيادة</label>
+                  <label
+                    htmlFor="sch-addr"
+                    className="mb-1 block text-sm font-bold text-ink"
+                  >
+                    عنوان العيادة
+                  </label>
                   <input
                     id="sch-addr"
                     className={inputClass}
@@ -279,7 +361,12 @@ export function DoctorHome() {
               </div>
 
               <div>
-                <label htmlFor="sch-bio" className="mb-1 block text-sm font-bold text-ink">نبذة تعريفية</label>
+                <label
+                  htmlFor="sch-bio"
+                  className="mb-1 block text-sm font-bold text-ink"
+                >
+                  نبذة تعريفية
+                </label>
                 <textarea
                   id="sch-bio"
                   className={`${inputClass} min-h-[90px] py-2.5`}
@@ -289,7 +376,11 @@ export function DoctorHome() {
               </div>
 
               <div className="flex justify-end">
-                <Button type="submit" variant="accent" disabled={savingSchedule}>
+                <Button
+                  type="submit"
+                  variant="accent"
+                  disabled={savingSchedule}
+                >
                   {savingSchedule ? 'جاري الحفظ…' : 'حفظ المواعيد'}
                 </Button>
               </div>
@@ -298,17 +389,24 @@ export function DoctorHome() {
         )}
 
         {error && (
-          <p role="alert" className="rounded-2xl bg-error-tint px-4 py-3 text-sm font-semibold text-error">
+          <p
+            role="alert"
+            className="rounded-2xl bg-error-tint px-4 py-3 text-sm font-semibold text-error"
+          >
             {error}
           </p>
         )}
 
         <section aria-labelledby="up-title" className={card}>
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 id="up-title" className="flex items-center gap-2 text-2xl font-bold text-ink">
+            <h2
+              id="up-title"
+              className="flex items-center gap-2 text-2xl font-bold text-ink"
+            >
               <UsersIcon className="h-6 w-6 text-primary" aria-hidden="true" />
               حجوزات العيادة
             </h2>
+
             <div className="flex flex-wrap items-center gap-2">
               {(
                 [
@@ -334,6 +432,7 @@ export function DoctorHome() {
                   {tab.label}
                 </button>
               ))}
+
               <input
                 type="date"
                 aria-label="تصفية بالتاريخ"
@@ -344,6 +443,7 @@ export function DoctorHome() {
                   setPage(1);
                 }}
               />
+
               {dateFilter && (
                 <button
                   type="button"
@@ -363,13 +463,17 @@ export function DoctorHome() {
             <div className="mt-5 h-40 animate-pulse rounded-2xl bg-cream" />
           ) : bookings.length === 0 ? (
             <p className="mt-4 text-ink-soft">
-              مفيش حجوزات مطابقة للتصفية الحالية. ملفك ظاهر للأهالي في صفحة الأطباء، وأي حجز جديد هيظهر هنا.
+              مفيش حجوزات مطابقة للتصفية الحالية. ملفك ظاهر للأهالي في صفحة الأطباء،
+              وأي حجز جديد هيظهر هنا.
             </p>
           ) : (
             <>
               <ul className="mt-4 divide-y divide-line">
                 {bookings.map((b) => (
-                  <li key={b.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
+                  <li
+                    key={b.id}
+                    className="flex flex-wrap items-center justify-between gap-4 py-4"
+                  >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-lg font-bold text-ink">
@@ -378,6 +482,7 @@ export function DoctorHome() {
                             ({ageText(b.childBirthDate)})
                           </span>
                         </p>
+
                         <span
                           className={`rounded-full px-3 py-0.5 text-xs font-bold ${
                             b.status === 'confirmed'
@@ -387,23 +492,36 @@ export function DoctorHome() {
                               : 'bg-error-tint text-error'
                           }`}
                         >
-                          {b.status === 'confirmed' ? 'مؤكد' : b.status === 'examined' ? 'تم الكشف' : 'ملغي'}
+                          {b.status === 'confirmed'
+                            ? 'مؤكد'
+                            : b.status === 'examined'
+                            ? 'تم الكشف'
+                            : 'ملغي'}
                         </span>
                       </div>
+
                       <p className="text-ink-soft">
                         ولي الأمر: <strong className="text-ink">{b.parentName}</strong>
+
                         {b.parentPhone && (
                           <span className="ms-3 inline-flex items-center gap-1 text-sm">
-                            <PhoneIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                            <PhoneIcon
+                              className="h-3.5 w-3.5 text-primary"
+                              aria-hidden="true"
+                            />
                             <span dir="ltr">{b.parentPhone}</span>
                           </span>
                         )}
                       </p>
+
                       <p className="text-sm font-semibold text-primary">
                         {longDate(b.date)} — {b.slot}
                       </p>
+
                       {b.notes && (
-                        <p className="text-sm text-ink-soft">ملاحظات: {b.notes}</p>
+                        <p className="text-sm text-ink-soft">
+                          ملاحظات: {b.notes}
+                        </p>
                       )}
                     </div>
 
@@ -417,6 +535,7 @@ export function DoctorHome() {
                         >
                           {updatingId === b.id ? 'جاري التحديث…' : 'تم الكشف'}
                         </Button>
+
                         <Button variant="accent" to={`/doctor/case/${b.id}`}>
                           ابدأ الكشف
                         </Button>
@@ -425,6 +544,7 @@ export function DoctorHome() {
                   </li>
                 ))}
               </ul>
+
               {bookingsPage && (
                 <Pagination
                   page={bookingsPage.page}
@@ -437,32 +557,55 @@ export function DoctorHome() {
         </section>
 
         <section aria-labelledby="cases-title" className={card}>
-          <h2 id="cases-title" className="flex items-center gap-2 text-2xl font-bold text-ink">
+          <h2
+            id="cases-title"
+            className="flex items-center gap-2 text-2xl font-bold text-ink"
+          >
             <FileTextIcon className="h-6 w-6 text-primary" aria-hidden="true" />
             سجل التشخيصات
           </h2>
+
           {myCases.length === 0 ? (
-            <p className="mt-4 text-ink-soft">لسه ما سجلتش تشخيصات. بعد الكشف وتأكيد التشخيص هتظهر هنا.</p>
+            <p className="mt-4 text-ink-soft">
+              لسه ما سجلتش تشخيصات. بعد الكشف وتأكيد التشخيص هتظهر هنا.
+            </p>
           ) : (
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[640px] text-start">
                 <thead>
                   <tr className="border-b border-line text-sm text-ink-soft">
-                    <th scope="col" className="py-2 pe-4 text-start font-semibold">الطفل</th>
-                    <th scope="col" className="py-2 pe-4 text-start font-semibold">التاريخ</th>
-                    <th scope="col" className="py-2 pe-4 text-start font-semibold">التشخيص</th>
-                    <th scope="col" className="py-2 pe-4 text-start font-semibold">المتخصص المتابع</th>
-                    <th scope="col" className="py-2 text-start font-semibold">الروشتة</th>
+                    <th scope="col" className="py-2 pe-4 text-start font-semibold">
+                      الطفل
+                    </th>
+                    <th scope="col" className="py-2 pe-4 text-start font-semibold">
+                      التاريخ
+                    </th>
+                    <th scope="col" className="py-2 pe-4 text-start font-semibold">
+                      التشخيص
+                    </th>
+                    <th scope="col" className="py-2 pe-4 text-start font-semibold">
+                      المتخصص المتابع
+                    </th>
+                    <th scope="col" className="py-2 text-start font-semibold">
+                      الروشتة
+                    </th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {myCases.map((c) => (
                     <tr key={c.id} className="border-b border-line/60 last:border-0">
                       <td className="py-3 pe-4 font-bold text-ink">
                         {c.childName}
-                        <span className="block text-sm font-normal text-ink-soft">{ageText(c.childBirth)}</span>
+                        <span className="block text-sm font-normal text-ink-soft">
+                          {ageText(c.childBirth)}
+                        </span>
                       </td>
-                      <td className="py-3 pe-4 text-ink-soft">{longDate(c.createdAt.slice(0, 10))}</td>
+
+                      <td className="py-3 pe-4 text-ink-soft">
+                        {longDate(c.createdAt.slice(0, 10))}
+                      </td>
+
                       <td className="py-3 pe-4">
                         {c.confirmed ? (
                           <span className="rounded-full bg-success-tint px-3 py-1 text-sm font-bold text-success-ink">
@@ -474,17 +617,28 @@ export function DoctorHome() {
                           </span>
                         )}
                       </td>
-                      <td className="py-3 pe-4 text-ink-soft">{c.specialistName ?? '—'}</td>
-                      <td className="py-3 text-ink-soft">{c.prescription ? c.prescription.name : '—'}</td>
+
+                      <td className="py-3 pe-4 text-ink-soft">
+                        {c.specialistName ?? '—'}
+                      </td>
+
+                      <td className="py-3 text-ink-soft">
+                        {c.prescription ? c.prescription.name : '—'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+
           <p className="mt-4 flex items-center gap-2 text-sm text-ink-soft">
-            <UserRoundCheckIcon className="h-5 w-5 text-primary" aria-hidden="true" />
-            بعد تأكيد التشخيص، الطفل بيتحوّل للمتخصص اللي اخترته، وبتظهر الروشتة في بروفايل ولي الأمر.
+            <UserRoundCheckIcon
+              className="h-5 w-5 text-primary"
+              aria-hidden="true"
+            />
+            بعد تأكيد التشخيص، الطفل بيتحوّل للمتخصص اللي اخترته، وبتظهر الروشتة
+            في بروفايل ولي الأمر.
           </p>
         </section>
       </main>

@@ -1,6 +1,5 @@
 
 
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { Logo } from '../ui/Logo';
 import { footerGroups } from '../../data/landing';
@@ -53,6 +52,9 @@ export function Footer() {
           <p>© ٢٠٢٦ يَسَّرْنَالَك. جميع الحقوق محفوظة.</p>
           
           <div className="flex items-center gap-6">
+            <Link to="/admin" className="font-semibold text-primary hover:underline">
+              لوحة الإدارة
+            </Link>
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary/40" aria-hidden="true" />
             <span className="text-ink-soft/70">مصمم بعناية لدعم العائلات</span>
           </div>

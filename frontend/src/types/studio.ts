@@ -1,10 +1,24 @@
+ 
 import type { LucideIcon } from 'lucide-react';
+import type { LearningDifficulty } from '../api/exercises';
 
-export type TemplateId = 'spelling' | 'listen-choose' | 'letter-sound' | 'complete-word';
+// export type TemplateId =
+//   | 'spelling'
+//   | 'listen-choose'
+//   | 'letter-sound'
+//   | 'complete-word';
+export type TemplateId = string;
 
 export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 
-export type SaveState = 'idle' | 'saving' | 'publishing' | 'saved' | 'published';
+export type SaveState =
+  | 'idle'
+  | 'saving'
+  | 'uploading'
+  | 'publishing'
+  | 'saved'
+  | 'published'
+  | 'error';
 
 export interface ExerciseTemplate {
   id: TemplateId;
@@ -25,12 +39,20 @@ export interface AnswerDraft {
 
 export interface ExerciseDraft {
   templateId: TemplateId;
+  title: string;
   question: string;
   audioText: string;
   options: AnswerDraft[];
   correctId: string;
   difficulty: DifficultyLevel;
-  assigneeId: string;
+  learningDifficulty: LearningDifficulty;
+  audioFile: File | null;
+  audioFileId: string | null;
 }
 
-export type DraftErrors = Partial<Record<'question' | 'audioText' | 'options' | 'assigneeId', string>>;
+export type DraftErrors = Partial<
+  Record<
+    'title' | 'question' | 'audioText' | 'options' | 'audioFile' | 'learningDifficulty' | 'selectedChildren',
+    string
+  >
+>;

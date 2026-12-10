@@ -18,6 +18,25 @@ export interface LeaderboardResponse {
   totalRankedChildren: number;
 }
 
+export type AssignmentStatus = 'pending' | 'completed';
+
+export interface ChildAssignmentItem {
+  assignmentId: string;
+  exerciseId: string;
+  title: string;
+  status: AssignmentStatus;
+  assignedAt: string;
+  completedAt: string | null;
+  isCorrect: boolean | null;
+}
+
+export interface AssignmentCreatedItem {
+  assignmentId: string;
+  childId: string;
+  status: AssignmentStatus;
+  assignedAt: string;
+}
+
 export interface SubmitAssignmentResult {
   assignmentId: string;
   childId: string;
@@ -36,6 +55,33 @@ export const leaderboardApi = {
 };
 
 export const assignmentsApi = {
+  getForChild(
+    childId: string,
+    status?: AssignmentStatus
+  ): Promise<ChildAssignmentItem[]> {
+    const params = new URLSearchParams();
+    if (status) {
+      params.set('status', status);
+    }
+    const qs = params.toString();
+    return apiRequest<ChildAssignmentItem[]>(
+      `/api/children/${encodeURIComponent(childId)}/assignments${qs ? `?${qs}` : ''}`
+    );
+  },
+
+  assign(
+    exerciseId: string,
+    childIds: string[]
+  ): Promise<AssignmentCreatedItem[]> {
+    return apiRequest<AssignmentCreatedItem[]>(
+      `/api/exercises/${encodeURIComponent(exerciseId)}/assign`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ childIds }),
+      }
+    );
+  },
+
   submit(assignmentId: string): Promise<SubmitAssignmentResult> {
     return apiRequest<SubmitAssignmentResult>(
       `/api/assignments/${encodeURIComponent(assignmentId)}/submit`,

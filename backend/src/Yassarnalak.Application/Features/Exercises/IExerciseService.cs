@@ -55,4 +55,9 @@ public interface IExerciseService
         string specialistId,
         Guid id,
         CancellationToken ct = default);
+
+    Task DeleteAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default);
 }

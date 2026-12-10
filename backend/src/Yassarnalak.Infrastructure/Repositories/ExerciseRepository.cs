@@ -93,4 +93,17 @@ public class ExerciseRepository : IExerciseRepository
 
         return (items, totalCount);
     }
+
+    public async Task RemoveAsync(Exercise exercise, CancellationToken cancellationToken = default)
+    {
+        var assignments = await _context.Assignments
+            .Where(a => a.ExerciseId == exercise.Id)
+            .ToListAsync(cancellationToken);
+        if (assignments.Count > 0)
+        {
+            _context.Assignments.RemoveRange(assignments);
+        }
+
+        _context.Exercises.Remove(exercise);
+    }
 }

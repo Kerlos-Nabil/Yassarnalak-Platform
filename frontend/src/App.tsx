@@ -4,6 +4,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Landing } from './pages/Landing';
 import { ChildExercise } from './pages/ChildExercise';
 import { SpecialistDashboard } from './pages/SpecialistDashboard';
+import { ExerciseLibrary } from './pages/ExerciseLibrary';
+import { SpecialistEvaluations } from './pages/SpecialistEvaluations';
 import { ExerciseStudio } from './pages/ExerciseStudio';
 import { SignUp } from './pages/SignUp';
 import { Login } from './pages/Login';
@@ -192,6 +194,24 @@ export function App() {
                 element={
                   <RequireAuth roles={['specialist']} approvedOnly>
                     <SpecialistDashboard />
+                  </RequireAuth>
+                }
+              />
+
+              <Route
+                path="/specialist/exercises"
+                element={
+                  <RequireAuth roles={['doctor', 'specialist']} approvedOnly>
+                    <ExerciseLibrary />
+                  </RequireAuth>
+                }
+              />
+
+              <Route
+                path="/specialist/evaluations"
+                element={
+                  <RequireAuth roles={['doctor', 'specialist']} approvedOnly>
+                    <SpecialistEvaluations />
                   </RequireAuth>
                 }
               />

@@ -236,4 +236,13 @@ export const exercisesApi = {
       }
     );
   },
+
+  deleteExercise(id: string): Promise<{ deleted: boolean }> {
+    return apiRequest<{ deleted: boolean }>(
+      `/api/exercises/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  },
 };

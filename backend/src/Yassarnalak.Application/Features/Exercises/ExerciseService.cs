@@ -227,6 +227,18 @@ public class ExerciseService : IExerciseService
         return exercise.ToDto();
     }
 
+    public async Task DeleteAsync(
+        string specialistId,
+        Guid id,
+        CancellationToken ct = default)
+    {
+        var exercise = await _exercises.GetOwnedAsync(specialistId, id, cancellationToken: ct)
+            ?? throw ExerciseNotFound();
+
+        await _exercises.RemoveAsync(exercise, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+    }
+
     private static NotFoundException ExerciseNotFound() =>
         new("Exercise not found.");
 

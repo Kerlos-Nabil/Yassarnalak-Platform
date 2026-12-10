@@ -10,6 +10,7 @@ import { Navigate } from 'react-router-dom';
 import { AccountHeader } from '../components/account/AccountHeader';
 import { Button } from '../components/ui/Button';
 import { homePathFor, useAuth } from '../auth/AuthContext';
+import { toArabicDigits } from '../utils/numbers';
 
 const steps = [
   { label: 'تم استلام طلبك', done: true },
@@ -154,10 +155,46 @@ export function PendingReview() {
                 <dt className="text-sm text-ink-soft">التخصص</dt>
                 <dd className="font-bold text-ink">{user.pro.specialty}</dd>
               </div>
+              {user.pro.licenseNo && (
+                <div>
+                  <dt className="text-sm text-ink-soft">رقم القيد بالنقابة</dt>
+                  <dd dir="ltr" className="text-end font-bold text-ink">
+                    {user.pro.licenseNo}
+                  </dd>
+                </div>
+              )}
               {user.pro.workplace && (
                 <div>
                   <dt className="text-sm text-ink-soft">العيادة / المركز</dt>
                   <dd className="font-bold text-ink">{user.pro.workplace}</dd>
+                </div>
+              )}
+              {user.pro.experienceYears !== undefined && (
+                <div>
+                  <dt className="text-sm text-ink-soft">سنوات الخبرة</dt>
+                  <dd className="font-bold text-ink">
+                    {toArabicDigits(user.pro.experienceYears)} سنة
+                  </dd>
+                </div>
+              )}
+              {user.pro.price !== undefined && (
+                <div>
+                  <dt className="text-sm text-ink-soft">سعر الكشف</dt>
+                  <dd className="font-bold text-ink">
+                    {toArabicDigits(user.pro.price)} ج.م
+                  </dd>
+                </div>
+              )}
+              {user.pro.clinicAddress && (
+                <div className="sm:col-span-2">
+                  <dt className="text-sm text-ink-soft">عنوان العيادة</dt>
+                  <dd className="font-bold text-ink">{user.pro.clinicAddress}</dd>
+                </div>
+              )}
+              {user.pro.bio && (
+                <div className="sm:col-span-2">
+                  <dt className="text-sm text-ink-soft">النبذة التعريفية</dt>
+                  <dd className="leading-relaxed text-ink">{user.pro.bio}</dd>
                 </div>
               )}
             </dl>

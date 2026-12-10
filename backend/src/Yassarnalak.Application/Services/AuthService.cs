@@ -70,7 +70,7 @@ public class AuthService : IAuthService
             _ => null
         };
 
-        return new UserProfileDto
+        var profile = new UserProfileDto
         {
             UserId = user.Id,
             FullName = user.FullName,
@@ -83,6 +83,27 @@ public class AuthService : IAuthService
             Role = roles.FirstOrDefault() ?? "User",
             CreatedAt = user.CreatedAt
         };
+
+        if (user is Doctor doc)
+        {
+            profile.Specialty = doc.Specialty;
+            profile.LicenseNo = doc.LicenseNo;
+            profile.ClinicName = doc.ClinicName ?? doc.Workplace;
+            profile.ClinicAddress = doc.ClinicAddress;
+            profile.ExperienceYears = doc.ExperienceYears;
+            profile.Bio = doc.Bio;
+            profile.Price = doc.Price;
+        }
+        else if (user is Specialist spec)
+        {
+            profile.Specialty = spec.Specialization;
+            profile.LicenseNo = spec.LicenseNo;
+            profile.ClinicName = spec.Workplace;
+            profile.ExperienceYears = spec.ExperienceYears;
+            profile.Bio = spec.Bio;
+        }
+
+        return profile;
     }
 
     public async Task ChangePasswordAsync(string userId, ChangePasswordDto dto, CancellationToken cancellationToken = default)

@@ -21,4 +21,18 @@ public class UserProfileDto
     public string Role { get; set; } = null!;
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    public string? Specialty { get; set; }
+
+    public string? LicenseNo { get; set; }
+
+    public string? ClinicName { get; set; }
+
+    public string? ClinicAddress { get; set; }
+
+    public short? ExperienceYears { get; set; }
+
+    public string? Bio { get; set; }
+
+    public decimal? Price { get; set; }
 }

@@ -37,6 +37,7 @@ export interface UpdateDoctorScheduleInput {
   workDays: number[];
   slots: string[];
   price: number;
+  experienceYears?: number | null;
   clinicName?: string | null;
   clinicAddress?: string | null;
   bio?: string | null;

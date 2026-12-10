@@ -24,9 +24,9 @@ internal static class IdentityRegistrationHelper
 
     public static void ValidateExperienceYears(short? experienceYears)
     {
-        if (experienceYears is < 0)
+        if (experienceYears is < 0 or > 80)
         {
-            throw new DomainValidationException("Experience years cannot be negative.");
+            throw new DomainValidationException("Experience years must be between 0 and 80.");
         }
     }
 }

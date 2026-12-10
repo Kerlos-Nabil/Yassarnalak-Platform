@@ -30,6 +30,13 @@ export interface UserProfileDto {
   verificationStatus?: string | null;
   role: string;
   createdAt: string;
+  specialty?: string | null;
+  licenseNo?: string | null;
+  clinicName?: string | null;
+  clinicAddress?: string | null;
+  experienceYears?: number | null;
+  bio?: string | null;
+  price?: number | null;
 }
 
 interface RegisterBaseInput {
@@ -48,7 +55,12 @@ interface RegisterParentInput extends RegisterBaseInput {
 
 interface RegisterDoctorInput extends RegisterBaseInput {
   specialty: string;
+  licenseNo?: string | null;
   clinicName: string | null;
+  clinicAddress: string | null;
+  experienceYears: number | null;
+  price: number | null;
+  bio: string | null;
 }
 
 export const authApi = {

@@ -9,6 +9,7 @@ import {
   KeyRoundIcon,
   PhoneIcon,
   SettingsIcon,
+  StethoscopeIcon,
   UserRoundCheckIcon,
   UsersIcon,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import type {
   BookingItem,
   BookingStatus,
   DoctorDashboardSummary,
+  DoctorDetail,
 } from '../types/booking';
 import { conditionLabel } from '../data/conditions';
 import { usePlatform } from '../store/platform';
@@ -64,11 +66,13 @@ export function DoctorHome() {
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  // Schedule settings panel
+  // Clinic profile & schedule settings panel
+  const [doctorProfile, setDoctorProfile] = useState<DoctorDetail | null>(null);
   const [showSchedule, setShowSchedule] = useState(false);
   const [workDays, setWorkDays] = useState<number[]>([0, 1, 2, 3, 4]);
   const [slotsText, setSlotsText] = useState('4:00 م, 5:00 م, 6:00 م, 7:00 م');
   const [price, setPrice] = useState('400');
+  const [experienceYears, setExperienceYears] = useState('');
   const [clinicName, setClinicName] = useState('');
   const [clinicAddress, setClinicAddress] = useState('');
   const [bio, setBio] = useState('');
@@ -106,14 +110,20 @@ export function DoctorHome() {
   }, [user, loadBookingsAndSummary]);
 
   useEffect(() => {
-    if (!showSchedule || user?.role !== 'doctor' || user.status !== 'approved') return;
+    if (user?.role !== 'doctor' || user.status !== 'approved') return;
 
     doctorsApi
       .getMySchedule()
       .then((doc) => {
+        setDoctorProfile(doc);
         setWorkDays(doc.workDays);
         setSlotsText(doc.slots.join(', '));
         setPrice(String(doc.price ?? 0));
+        setExperienceYears(
+          doc.experienceYears !== null && doc.experienceYears !== undefined
+            ? String(doc.experienceYears)
+            : ''
+        );
         setClinicName(doc.clinicName ?? '');
         setClinicAddress(doc.clinicAddress ?? '');
         setBio(doc.bio ?? '');
@@ -121,7 +131,7 @@ export function DoctorHome() {
       .catch(() => {
         // Ignore schedule loading errors here.
       });
-  }, [showSchedule, user]);
+  }, [user?.id, user?.role, user?.status]);
 
   if (!user) return null;
   if (user.role === 'doctor' && user.status !== 'approved') {
@@ -166,18 +176,38 @@ export function DoctorHome() {
         .map((s) => s.trim())
         .filter(Boolean);
 
-      await doctorsApi.updateMySchedule({
+      const parsedPrice = Number(price);
+      if (Number.isNaN(parsedPrice) || parsedPrice < 0 || parsedPrice > 100000) {
+        setError('سعر الكشف يجب أن يكون بين 0 و 100000 ج.م.');
+        return;
+      }
+
+      const expTrimmed = experienceYears.trim();
+      let parsedExp: number | null = null;
+      if (expTrimmed !== '') {
+        const expVal = Number(expTrimmed);
+        if (!Number.isInteger(expVal) || expVal < 0 || expVal > 80) {
+          setError('سنوات الخبرة يجب أن تكون رقمًا صحيحًا بين 0 و 80.');
+          return;
+        }
+        parsedExp = expVal;
+      }
+
+      const updated = await doctorsApi.updateMySchedule({
         workDays,
         slots: parsedSlots,
-        price: Number(price) || 0,
+        price: parsedPrice,
+        experienceYears: parsedExp,
         clinicName: clinicName.trim() || null,
         clinicAddress: clinicAddress.trim() || null,
         bio: bio.trim() || null,
       });
 
-      setScheduleNotice('تم حفظ مواعيد العيادة بنجاح.');
+      setDoctorProfile(updated);
+      await refreshProfile().catch(() => null);
+      setScheduleNotice('تم حفظ بيانات العيادة والمواعيد بنجاح.');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'تعذر حفظ مواعيد العيادة.');
+      setError(err instanceof ApiError ? err.message : 'تعذر حفظ بيانات العيادة والمواعيد.');
     } finally {
       setSavingSchedule(false);
     }
@@ -228,7 +258,7 @@ export function DoctorHome() {
               }}
             >
               <SettingsIcon aria-hidden="true" />
-              {showSchedule ? 'إخفاء إعدادات المواعيد' : 'إدارة مواعيد العيادة'}
+              {showSchedule ? 'إخفاء إعدادات العيادة والمواعيد' : 'إدارة العيادة والمواعيد'}
             </Button>
 
             <Button variant="secondary" to={`/doctors/${user.id}`}>
@@ -254,6 +284,76 @@ export function DoctorHome() {
           ))}
         </ul>
 
+        <section aria-labelledby="doc-profile-title" className={card}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2
+              id="doc-profile-title"
+              className="flex items-center gap-2 text-2xl font-bold text-ink"
+            >
+              <StethoscopeIcon className="h-6 w-6 text-primary" aria-hidden="true" />
+              ملف العيادة والبيانات المهنية
+            </h2>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setShowSchedule(true);
+                setScheduleNotice('');
+              }}
+            >
+              تعديل البيانات والمواعيد
+            </Button>
+          </div>
+
+          <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl bg-cream px-4 py-3">
+              <dt className="text-xs font-semibold text-ink-soft">التخصص</dt>
+              <dd className="mt-1 font-bold text-ink">
+                {doctorProfile?.specialty || user.pro?.specialty || '—'}
+              </dd>
+            </div>
+            <div className="rounded-2xl bg-cream px-4 py-3">
+              <dt className="text-xs font-semibold text-ink-soft">رقم القيد بالنقابة</dt>
+              <dd dir="ltr" className="mt-1 text-end font-bold text-ink">
+                {doctorProfile?.licenseNo || user.pro?.licenseNo || '—'}
+              </dd>
+            </div>
+            <div className="rounded-2xl bg-cream px-4 py-3">
+              <dt className="text-xs font-semibold text-ink-soft">سنوات الخبرة</dt>
+              <dd className="mt-1 font-bold text-ink">
+                {(doctorProfile?.experienceYears ?? user.pro?.experienceYears) !== undefined &&
+                (doctorProfile?.experienceYears ?? user.pro?.experienceYears) !== null
+                  ? `${toArabicDigits(doctorProfile?.experienceYears ?? user.pro?.experienceYears ?? 0)} سنة`
+                  : 'غير محدد'}
+              </dd>
+            </div>
+            <div className="rounded-2xl bg-cream px-4 py-3">
+              <dt className="text-xs font-semibold text-ink-soft">سعر الكشف</dt>
+              <dd className="mt-1 font-bold text-ink">
+                {toArabicDigits(doctorProfile?.price ?? user.pro?.price ?? 0)} ج.م
+              </dd>
+            </div>
+            <div className="rounded-2xl bg-cream px-4 py-3 sm:col-span-2">
+              <dt className="text-xs font-semibold text-ink-soft">العيادة / المركز</dt>
+              <dd className="mt-1 font-bold text-ink">
+                {doctorProfile?.clinicName || user.pro?.workplace || 'عيادة خاصة'}
+              </dd>
+            </div>
+            <div className="rounded-2xl bg-cream px-4 py-3 sm:col-span-2">
+              <dt className="text-xs font-semibold text-ink-soft">عنوان العيادة</dt>
+              <dd className="mt-1 font-bold text-ink">
+                {doctorProfile?.clinicAddress || user.pro?.clinicAddress || 'لم يُحدد بعد'}
+              </dd>
+            </div>
+            <div className="rounded-2xl bg-cream px-4 py-3 sm:col-span-2 lg:col-span-4">
+              <dt className="text-xs font-semibold text-ink-soft">النبذة التعريفية</dt>
+              <dd className="mt-1 leading-relaxed text-ink">
+                {doctorProfile?.bio || user.pro?.bio || 'لم تُضف نبذة تعريفية بعد.'}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
         {showSchedule && (
           <section aria-labelledby="sched-title" className={card}>
             <h2
@@ -261,7 +361,7 @@ export function DoctorHome() {
               className="flex items-center gap-2 text-2xl font-bold text-ink"
             >
               <ClockIcon className="h-6 w-6 text-primary" aria-hidden="true" />
-              إعدادات مواعيد العيادة
+              إعدادات ملف العيادة والمواعيد
             </h2>
 
             {scheduleNotice && (
@@ -323,9 +423,30 @@ export function DoctorHome() {
                     id="sch-price"
                     type="number"
                     min={0}
-                    className={inputClass}
+                    max={100000}
+                    dir="ltr"
+                    className={`${inputClass} text-end`}
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="sch-exp"
+                    className="mb-1 block text-sm font-bold text-ink"
+                  >
+                    سنوات الخبرة
+                  </label>
+                  <input
+                    id="sch-exp"
+                    type="number"
+                    min={0}
+                    max={80}
+                    dir="ltr"
+                    className={`${inputClass} text-end`}
+                    value={experienceYears}
+                    onChange={(e) => setExperienceYears(e.target.value)}
                   />
                 </div>
 
@@ -344,7 +465,7 @@ export function DoctorHome() {
                   />
                 </div>
 
-                <div>
+                <div className="sm:col-span-2">
                   <label
                     htmlFor="sch-addr"
                     className="mb-1 block text-sm font-bold text-ink"

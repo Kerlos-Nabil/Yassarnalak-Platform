@@ -33,7 +33,12 @@ export interface ChildInfo {
 
 export interface ProInfo {
   specialty: string;
+  licenseNo?: string;
   workplace?: string;
+  clinicAddress?: string;
+  experienceYears?: number;
+  bio?: string;
+  price?: number;
 }
 
 export interface User {
@@ -131,6 +136,20 @@ function mapProfileToUser(
           : 'pending';
   }
 
+  const pro: ProInfo | undefined =
+    role === 'doctor' || role === 'specialist'
+      ? {
+          specialty: profile.specialty ?? extras?.pro?.specialty ?? '',
+          licenseNo: profile.licenseNo ?? extras?.pro?.licenseNo,
+          workplace: profile.clinicName ?? extras?.pro?.workplace,
+          clinicAddress: profile.clinicAddress ?? extras?.pro?.clinicAddress,
+          experienceYears:
+            profile.experienceYears ?? extras?.pro?.experienceYears,
+          bio: profile.bio ?? extras?.pro?.bio,
+          price: profile.price ?? extras?.pro?.price,
+        }
+      : extras?.pro;
+
   return {
     id: profile.userId,
     role,
@@ -141,7 +160,7 @@ function mapProfileToUser(
     area: profile.area ?? '',
     status,
     child: extras?.child,
-    pro: extras?.pro,
+    pro,
     createdAt: profile.createdAt,
   };
 }
@@ -213,10 +232,12 @@ export function AuthProvider({
       const profile = await authApi.getMe();
 
       const cachedUser = loadCachedUser();
+      const matchingCached =
+        cachedUser?.id === profile.userId ? cachedUser : null;
 
       const mapped = mapProfileToUser(profile, {
-        child: extras?.child ?? cachedUser?.child,
-        pro: extras?.pro ?? cachedUser?.pro,
+        child: extras?.child ?? matchingCached?.child,
+        pro: extras?.pro ?? matchingCached?.pro,
       });
 
       saveSessionUser(mapped);
@@ -338,7 +359,12 @@ export function AuthProvider({
             governorate: input.governorate,
             area: input.area,
             specialty: input.pro?.specialty.trim() || '',
+            licenseNo: input.pro?.licenseNo?.trim() || null,
             clinicName: input.pro?.workplace?.trim() || null,
+            clinicAddress: input.pro?.clinicAddress?.trim() || null,
+            experienceYears: input.pro?.experienceYears ?? null,
+            price: input.pro?.price ?? null,
+            bio: input.pro?.bio?.trim() || null,
           });
         } else {
           await authApi.registerSpecialist({

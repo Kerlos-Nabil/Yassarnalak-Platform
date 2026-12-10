@@ -61,7 +61,12 @@ interface FormState {
 
   // Doctor / specialist
   specialty: string;
+  licenseNo: string;
   workplace: string;
+  clinicAddress: string;
+  experienceYears: string;
+  price: string;
+  bio: string;
 }
 
 const initial: FormState = {
@@ -80,7 +85,12 @@ const initial: FormState = {
   birthCert: null,
 
   specialty: '',
+  licenseNo: '',
   workplace: '',
+  clinicAddress: '',
+  experienceYears: '',
+  price: '',
+  bio: '',
 };
 
 export function SignUp() {
@@ -172,6 +182,42 @@ export function SignUp() {
       if (!form.specialty) {
         e.specialty = 'اختر التخصص';
       }
+
+      if (role === 'doctor') {
+        if (form.licenseNo.trim().length < 4) {
+          e.licenseNo = 'اكتب رقم القيد بالنقابة';
+        }
+
+        if (form.clinicAddress.trim().length < 5) {
+          e.clinicAddress = 'اكتب عنوان العيادة بالتفصيل';
+        }
+
+        const expText = form.experienceYears.trim();
+        const expNum = Number(expText);
+        if (
+          expText === '' ||
+          !Number.isInteger(expNum) ||
+          expNum < 0 ||
+          expNum > 80
+        ) {
+          e.experienceYears = 'اكتب سنوات الخبرة (رقم صحيح من 0 إلى 80)';
+        }
+
+        const priceText = form.price.trim();
+        const priceNum = Number(priceText);
+        if (
+          priceText === '' ||
+          Number.isNaN(priceNum) ||
+          priceNum < 0 ||
+          priceNum > 100000
+        ) {
+          e.price = 'اكتب سعر الكشف (من 0 إلى 100000 ج.م)';
+        }
+
+        if (form.bio.trim().length > 2000) {
+          e.bio = 'النبذة التعريفية يجب ألا تتجاوز 2000 حرف';
+        }
+      }
     }
 
     setErrors(e);
@@ -213,17 +259,42 @@ export function SignUp() {
             role !== 'parent'
               ? {
                   specialty: form.specialty,
+                  licenseNo:
+                    role === 'doctor'
+                      ? form.licenseNo.trim() || undefined
+                      : undefined,
                   workplace:
                     role === 'doctor'
                       ? form.workplace.trim() || undefined
+                      : undefined,
+                  clinicAddress:
+                    role === 'doctor'
+                      ? form.clinicAddress.trim() || undefined
+                      : undefined,
+                  experienceYears:
+                    role === 'doctor' && form.experienceYears.trim() !== ''
+                      ? Number(form.experienceYears.trim())
+                      : undefined,
+                  price:
+                    role === 'doctor' && form.price.trim() !== ''
+                      ? Number(form.price.trim())
+                      : undefined,
+                  bio:
+                    role === 'doctor'
+                      ? form.bio.trim() || undefined
                       : undefined,
                 }
               : undefined,
         });
 
         if (!result.ok) {
-          setErrors({ email: result.error });
-          setStep(1);
+          const msg = result.error.toLowerCase();
+          if (msg.includes('email') || msg.includes('بريد') || msg.includes('مستخدم')) {
+            setErrors({ email: result.error });
+            setStep(1);
+          } else {
+            setErrors({ submit: result.error });
+          }
           return;
         }
 
@@ -734,18 +805,116 @@ export function SignUp() {
                       </Field>
 
                       {role === 'doctor' && (
-                        <Field
-                          id="workplace"
-                          label="العيادة / المركز (اختياري)"
-                          error={errors.workplace}
+                        <>
+                          <div className="grid gap-5 sm:grid-cols-2">
+                            <Field
+                              id="licenseNo"
+                              label="رقم القيد بالنقابة"
+                              error={errors.licenseNo}
+                            >
+                              <input
+                                id="licenseNo"
+                                dir="ltr"
+                                className={`${inputClass} text-end`}
+                                value={form.licenseNo}
+                                onChange={(e) => set('licenseNo', e.target.value)}
+                              />
+                            </Field>
+
+                            <Field
+                              id="experienceYears"
+                              label="سنوات الخبرة"
+                              error={errors.experienceYears}
+                            >
+                              <input
+                                id="experienceYears"
+                                type="number"
+                                min={0}
+                                max={80}
+                                dir="ltr"
+                                placeholder="مثلاً: 5"
+                                className={`${inputClass} text-end`}
+                                value={form.experienceYears}
+                                onChange={(e) =>
+                                  set('experienceYears', e.target.value)
+                                }
+                              />
+                            </Field>
+                          </div>
+
+                          <div className="grid gap-5 sm:grid-cols-2">
+                            <Field
+                              id="price"
+                              label="سعر الكشف (ج.م)"
+                              error={errors.price}
+                            >
+                              <input
+                                id="price"
+                                type="number"
+                                min={0}
+                                max={100000}
+                                dir="ltr"
+                                placeholder="مثلاً: 350"
+                                className={`${inputClass} text-end`}
+                                value={form.price}
+                                onChange={(e) => set('price', e.target.value)}
+                              />
+                            </Field>
+
+                            <Field
+                              id="workplace"
+                              label="العيادة / المركز (اختياري)"
+                              error={errors.workplace}
+                            >
+                              <input
+                                id="workplace"
+                                className={inputClass}
+                                placeholder="مثلاً: عيادة الأمل التخصصية"
+                                value={form.workplace}
+                                onChange={(e) => set('workplace', e.target.value)}
+                              />
+                            </Field>
+                          </div>
+
+                          <Field
+                            id="clinicAddress"
+                            label="عنوان العيادة"
+                            error={errors.clinicAddress}
+                          >
+                            <input
+                              id="clinicAddress"
+                              className={inputClass}
+                              placeholder="الشارع، رقم العقار، أقرب معلم"
+                              value={form.clinicAddress}
+                              onChange={(e) =>
+                                set('clinicAddress', e.target.value)
+                              }
+                            />
+                          </Field>
+
+                          <Field
+                            id="bio"
+                            label="نبذة تعريفية عنك (اختياري)"
+                            error={errors.bio}
+                          >
+                            <textarea
+                              id="bio"
+                              className={`${inputClass} min-h-[96px] py-2.5`}
+                              placeholder="اكتب نبذة مختصرة عن خبرتك وتخصصك وطريقة متابعتك للأطفال"
+                              value={form.bio}
+                              onChange={(e) => set('bio', e.target.value)}
+                            />
+                          </Field>
+                        </>
+                      )}
+
+                      {errors.submit && (
+                        <p
+                          role="alert"
+                          className="rounded-2xl bg-error-tint px-4 py-3 text-sm font-semibold text-error"
                         >
-                          <input
-                            id="workplace"
-                            className={inputClass}
-                            value={form.workplace}
-                            onChange={(e) => set('workplace', e.target.value)}
-                          />
-                        </Field>
+                          {errors.submit}
+                        </p>
                       )}
                     </div>
                   )}
